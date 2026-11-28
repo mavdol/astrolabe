@@ -2,15 +2,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, normalize, resolve } from "node:path";
 import type { RawFile } from "../../compute/raw-data.js";
 import type { Benchmark } from "../../schema/benchmark.js";
-import { ASTROLABE } from "../../themes/astrolabe.js";
 import type { Comparison } from "../../schema/benchmark.js";
+import { themeOf } from "../../themes/shipped.js";
 import { cardAltText, cardContentOf, MAX_HEADLINES, measuredOf, pairOf, renderCard } from "../card.js";
 import { comparisonsOfChart, countsByVerdict, summaryChartOf, summaryChartsOf, summaryClaimOf, type SummaryChart } from "../summary.js";
 import { effectAndInterval, lookupOf, lowerFirstLetterOfWord, verdictLabel, type BuildContext } from "../describe.js";
 import { exportPlanOf, IMAGE_SIZES, renderImage } from "../exports.js";
 import { pngOf } from "../png.js";
 import { pageModeOf, pageRowsOf, renderPage, type PageHead } from "./page.js";
-import { FONT_FILES, pageStyle } from "./page-style.js";
+import { fontFilesOf, pageStyle } from "./page-style.js";
 
 const ASSETS = new URL("../../../assets/", import.meta.url);
 const PREVIEW_IMAGE = "preview.png";
@@ -46,7 +46,7 @@ function cardPreviewSvg(benchmark: Benchmark, context: BuildContext): { svg: str
   );
 
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${ASTROLABE.colours.light.background}"/>${placed}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${themeOf(benchmark.style).colours.light.background}"/>${placed}</svg>`,
     alt: cardAltText(benchmark, content),
   };
 }
@@ -150,11 +150,14 @@ export function writeSite(
       `the site carries ${Math.round(evidenceBytes / 1024 / 1024)} MB of raw data: a host may refuse it, and readers download it whole`,
     );
 
-  for (const file of FONT_FILES) write(`fonts/${file}`, readFileSync(new URL(`fonts/${file}`, ASSETS)));
+  const theme = themeOf(benchmark.style);
+
+  for (const file of fontFilesOf(theme)) write(`fonts/${file}`, readFileSync(new URL(`fonts/${file}`, ASSETS)));
 
   write(
     "page.css",
     pageStyle(
+      theme,
       benchmark.style,
       benchmark.results.candidates.map((candidate) => candidate.id),
     ),
@@ -183,7 +186,7 @@ export function writeSite(
   const mode = pageModeOf(benchmark);
   const modes = mode === "auto" ? (["light", "dark"] as const) : [mode];
 
-  write("index.html", renderPage({ benchmark, context, rawFiles, modes: [...modes], evidencePaths }, head));
+  write("index.html", renderPage({ benchmark, theme, context, rawFiles, modes: [...modes], evidencePaths }, head));
 
   return site;
 }
