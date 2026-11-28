@@ -7,6 +7,7 @@ import { caveatSentences, comparisonsOn, UNBLINDED_JUDGES_WARNING } from "../src
 import { lookupOf, restsOnUnblindedJudges } from "../src/render/describe.js";
 import { renderMarkdown } from "../src/render/markdown.js";
 import { benchmarkSchema, SCHEMA_VERSION, type Benchmark, type Results } from "../src/schema/benchmark.js";
+import { ASTROLABE } from "../src/themes/astrolabe.js";
 import { validate } from "../src/validate/validate.js";
 import { planOf, rawFileOf } from "./helpers.js";
 
@@ -103,7 +104,7 @@ describe("a verdict that rests on judges who knew which candidate was which", ()
 
   it("says so beside the comparison in the report, on the card and in its text alternative", () => {
     const report = renderMarkdown(tasting, context);
-    const card = renderCard(tasting, cardContentOf(tasting), "light", context);
+    const card = renderCard(tasting, cardContentOf(tasting), ASTROLABE, "light", context);
 
     expect(report).toMatch(/\| new, taster score \|[^\n]*\| not blind: the judges knew which candidate was which \|/);
     expect(report).toContain("Judge: the participants themselves, each scoring the candidates;");

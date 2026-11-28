@@ -2,7 +2,7 @@ import type { Metric, Value } from "../../schema/benchmark.js";
 import type { Colours, SeriesStyle } from "../../themes/theme.js";
 import { finestDecimals, lowerFirstLetterOfWord, valueDecimals } from "../describe.js";
 import { formatInterval, formatLevel, formatNumber, type Decimals } from "../number-format.js";
-import { CAP_HEIGHT_RATIO, type SvgTextRenderer } from "../svg-text.js";
+import type { SvgTextRenderer } from "../svg-text.js";
 import {
   candidateNameOf,
   comparisonsOn,
@@ -18,17 +18,7 @@ import {
   type ReadingPart,
 } from "./chart-content.js";
 import { ChartError, metricOf, nodesOf } from "./chart-data.js";
-import {
-  intervalAcross,
-  intervalUpwards,
-  poppingMarker,
-  PLOT_STYLE,
-  round,
-  taggedWith,
-  widestOf,
-  type DrawnPlot,
-  type PlotArea,
-} from "./plot.js";
+import { intervalAcross, intervalUpwards, poppingMarker, round, taggedWith, widestOf, type DrawnPlot, type PlotArea } from "./plot.js";
 import { extentAroundData, linearScale } from "./scale.js";
 
 interface ScatterPoint {
@@ -74,21 +64,21 @@ const overlaps = (first: Box, second: Box) =>
 function drawScatter(plot: ScatterPlot, text: SvgTextRenderer, colours: Colours, area: PlotArea): DrawnPlot {
   const marks: string[] = [];
   const textLines: string[] = [];
-  const tickStyle = { ...PLOT_STYLE.tick, fill: colours.secondary };
-  const capHeight = (size: number) => size * CAP_HEIGHT_RATIO;
+  const tickStyle = { ...text.styles.plot.tick, fill: colours.secondary };
+  const capHeight = (size: number) => text.capHeight(size);
   const plotTop = area.y + Y_TITLE_HEIGHT;
   const plotBottom = area.y + area.height - X_AXIS_HEIGHT - X_TITLE_HEIGHT;
   const yTargetTicks = plotBottom - plotTop < 200 ? 3 : 5;
   const provisionalY = linearScale(plot.yExtent, [0, 1], yTargetTicks);
   const yTickText = (value: number) => formatNumber(value, provisionalY.tickDecimals);
-  const plotLeft = area.x + widestOf(text, provisionalY.ticks.map(yTickText), PLOT_STYLE.tick) + 8;
+  const plotLeft = area.x + widestOf(text, provisionalY.ticks.map(yTickText), text.styles.plot.tick) + 8;
   const plotRight = area.x + area.width - 4;
   const xScale = linearScale(plot.xExtent, [plotLeft, plotRight], plotRight - plotLeft < 260 ? 3 : 5);
   const yScale = linearScale(plot.yExtent, [plotBottom, plotTop], yTargetTicks);
 
-  const captionStyle = { ...PLOT_STYLE.caption, fill: colours.secondary };
-  const yTitle = text.fit(plot.yTitle.toUpperCase(), PLOT_STYLE.caption, area.width);
-  const xTitle = text.fit(plot.xTitle.toUpperCase(), PLOT_STYLE.caption, area.width);
+  const captionStyle = { ...text.styles.plot.caption, fill: colours.secondary };
+  const yTitle = text.fit(plot.yTitle.toUpperCase(), text.styles.plot.caption, area.width);
+  const xTitle = text.fit(plot.xTitle.toUpperCase(), text.styles.plot.caption, area.width);
 
   marks.push(text.draw(yTitle, area.x, area.y + capHeight(12) + 4, captionStyle));
   textLines.push(yTitle);
@@ -105,7 +95,7 @@ function drawScatter(plot: ScatterPlot, text: SvgTextRenderer, colours: Colours,
   for (const tick of xScale.ticks) {
     const tickX = xScale.position(tick);
     const label = formatNumber(tick, xScale.tickDecimals);
-    const labelWidth = text.measure(label, PLOT_STYLE.tick);
+    const labelWidth = text.measure(label, text.styles.plot.tick);
 
     marks.push(
       text.draw(
@@ -122,7 +112,7 @@ function drawScatter(plot: ScatterPlot, text: SvgTextRenderer, colours: Colours,
   marks.push(
     text.draw(
       xTitle,
-      Math.max(plotRight, area.x + text.measure(xTitle, PLOT_STYLE.caption)),
+      Math.max(plotRight, area.x + text.measure(xTitle, text.styles.plot.caption)),
       area.y + area.height - X_TITLE_HEIGHT + capHeight(12) + 4,
       {
         ...captionStyle,
@@ -180,7 +170,7 @@ function drawScatter(plot: ScatterPlot, text: SvgTextRenderer, colours: Colours,
   });
 
   for (const { point, px, py } of [...positioned].sort((first, second) => first.py - second.py)) {
-    const labelWidth = text.measure(point.label, PLOT_STYLE.label);
+    const labelWidth = text.measure(point.label, text.styles.plot.label);
     const placements = [
       [px + LABEL_OFFSET, py],
       [px - LABEL_OFFSET - labelWidth, py],
@@ -196,8 +186,8 @@ function drawScatter(plot: ScatterPlot, text: SvgTextRenderer, colours: Colours,
     taken.push(chosen);
     marks.push(
       taggedWith(
-        text.draw(point.label, chosen.left, (chosen.top + chosen.bottom) / 2 + capHeight(PLOT_STYLE.label.size) / 2, {
-          ...PLOT_STYLE.label,
+        text.draw(point.label, chosen.left, (chosen.top + chosen.bottom) / 2 + capHeight(text.styles.plot.label.size) / 2, {
+          ...text.styles.plot.label,
           fill: colours.ink,
           halo: colours.background,
         }),

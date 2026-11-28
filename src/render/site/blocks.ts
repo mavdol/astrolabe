@@ -484,6 +484,7 @@ function chartViewsOf(block: ChartBlock, inputs: PageInputs, columnWidth: number
       block,
       {
         width: chartWidth,
+        theme: inputs.theme,
         mode,
         filterState: state,
         standalone: false,

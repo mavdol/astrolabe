@@ -1,23 +1,40 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadRaw } from "../src/compute/files.js";
+import { buildOutputs } from "../src/render/build.js";
+import { cardContentOf, renderCard } from "../src/render/card.js";
+import { defaultFilterState } from "../src/render/chart/chart-data.js";
+import { renderChart } from "../src/render/chart/render-chart.js";
 import { renderPage } from "../src/render/site/page.js";
 import { pageStyle } from "../src/render/site/page-style.js";
 import { benchmarkSchema } from "../src/schema/benchmark.js";
+import type { ChartBlock } from "../src/schema/presentation.js";
 import { ASTROLABE } from "../src/themes/astrolabe.js";
 import { themeOf } from "../src/themes/shipped.js";
-import type { Theme } from "../src/themes/theme.js";
+import { SMALLEST_SERIES, type Theme } from "../src/themes/theme.js";
 
 const context = { generatorVersion: "0.2.0", buildDate: "2026-11-28" };
 const path = "examples/json-cli-parse/benchmark.json";
 const parsers = benchmarkSchema.parse(JSON.parse(readFileSync(path, "utf8")));
 
-/** Astrolabe with a different type, corners and motion: what a brand might change. */
+/** Astrolabe with different backgrounds, type, corners and motion: what a brand might change. */
 const BRAND: Theme = {
   ...ASTROLABE,
   name: "brand",
+  colours: {
+    light: { ...ASTROLABE.colours.light, background: "#fbf7ef" },
+    dark: { ...ASTROLABE.colours.dark, background: "#14110d" },
+  },
   text: {
     ...ASTROLABE.text,
+    plot: {
+      ...ASTROLABE.text.plot,
+      tick: { ...ASTROLABE.text.plot.tick, size: 12 },
+      note: { ...ASTROLABE.text.plot.note, size: 12 },
+    },
+    card: { ...ASTROLABE.text.card, title: { ...ASTROLABE.text.card.title, size: 26 } },
     page: {
       ...ASTROLABE.text.page,
       sizes: { ...ASTROLABE.text.page.sizes, small: 13, body: 17 },
@@ -30,6 +47,17 @@ const BRAND: Theme = {
   page: { ...ASTROLABE.page, width: ASTROLABE.page.width - 80, radius: { mark: 0, control: 0 } },
   motion: { ...ASTROLABE.motion, enabled: false, arrival: 600 },
 };
+
+const chart = parsers.blocks!.find((block) => block.type === "chart") as ChartBlock;
+const chartOf = (theme: Theme, plotOnly = false) =>
+  renderChart(
+    parsers,
+    chart,
+    { width: 640, theme, mode: "light", filterState: defaultFilterState(parsers), standalone: true, plotOnly },
+    context,
+  ).svg;
+/** The scale of glyphs drawn at this size in the text face, as the card writes it. */
+const glyphScaleOf = (size: number) => `scale(${Math.round((size / ASTROLABE.fonts.text.glyphs.units_per_em) * 1e6) / 1e6} `;
 
 const pageOf = (theme: Theme) =>
   renderPage(
@@ -76,5 +104,38 @@ describe("a theme", () => {
     const brand = chartWidths(pageOf(BRAND));
 
     expect(Math.max(...brand)).toBe(Math.max(...astrolabe) - 80);
+  });
+
+  it("colours the charts and sets the text inside them", () => {
+    expect(chartOf(ASTROLABE)).toContain(`fill="${ASTROLABE.colours.light.background}"`);
+    expect(chartOf(BRAND)).toContain(`fill="${BRAND.colours.light.background}"`);
+    expect(chartOf(BRAND)).not.toContain(ASTROLABE.colours.light.background);
+    expect(chartOf(ASTROLABE, true)).toContain('font-size="11"');
+    expect(chartOf(BRAND, true)).not.toContain('font-size="11"');
+    expect(chartOf(BRAND, true)).toContain('font-size="12"');
+  });
+
+  it("colours the README card and sets its text", () => {
+    const astrolabe = renderCard(parsers, cardContentOf(parsers), ASTROLABE, "light", context).svg;
+    const brand = renderCard(parsers, cardContentOf(parsers), BRAND, "light", context).svg;
+
+    expect(brand).toContain(`fill="${BRAND.colours.light.background}"`);
+    expect(brand).not.toContain(ASTROLABE.colours.light.background);
+    expect(astrolabe).toContain(glyphScaleOf(24));
+    expect(brand).not.toContain(glyphScaleOf(24));
+    expect(brand).toContain(glyphScaleOf(26));
+  });
+
+  it("draws every output of a build it is given", () => {
+    const folder = mkdtempSync(join(tmpdir(), "astrolabe-theme-"));
+
+    buildOutputs(parsers, ["svg", "site"], folder, context, { rawFiles: loadRaw(parsers.results, path), theme: BRAND });
+
+    expect(readFileSync(join(folder, "exports", "readme-card-light.svg"), "utf8")).toContain(`fill="${BRAND.colours.light.background}"`);
+    expect(readFileSync(join(folder, "site", "page.css"), "utf8")).toContain(`--background: ${BRAND.colours.dark.background};`);
+  });
+
+  it("gives candidates at least as many colours in each mode as grouped bars may hold", () => {
+    for (const colours of Object.values(ASTROLABE.colours)) expect(colours.series.length).toBeGreaterThanOrEqual(SMALLEST_SERIES);
   });
 });

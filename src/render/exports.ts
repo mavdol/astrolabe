@@ -1,6 +1,7 @@
 import type { RawFile } from "../compute/raw-data.js";
 import type { Benchmark } from "../schema/benchmark.js";
 import type { ChartBlock } from "../schema/presentation.js";
+import type { Theme } from "../themes/theme.js";
 import type { CardMode } from "./card.js";
 import { defaultFilterState, type FilterState } from "./chart/chart-data.js";
 import { renderChart, type RenderedChart } from "./chart/render-chart.js";
@@ -92,6 +93,7 @@ export function exportPlanOf(benchmark: Benchmark): ExportPlan {
 export function renderImage(
   benchmark: Benchmark,
   image: PlannedImage,
+  theme: Theme,
   mode: CardMode,
   context: BuildContext,
   rawFiles: Record<string, RawFile>,
@@ -105,6 +107,7 @@ export function renderImage(
     {
       width: layoutWidth,
       height: Math.round(height / enlargement),
+      theme,
       mode,
       filterState: image.filterState,
       standalone: true,

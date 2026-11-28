@@ -8,6 +8,8 @@ import { exportFileName, exportPlanOf, pictureHtml, renderImage, type CardFiles 
 import { renderMarkdown } from "./markdown.js";
 import { pngOf } from "./png.js";
 import { writeSite, type WrittenSite } from "./site/write-site.js";
+import { themeOf } from "../themes/shipped.js";
+import type { Theme } from "../themes/theme.js";
 
 export const AVAILABLE_FORMATS = ["site", "md", "svg"] as const;
 
@@ -32,6 +34,8 @@ export interface BuildInputs {
   sourcePath?: string;
   /** The public address of the site, for its link preview. */
   url?: string;
+  /** The theme that draws every output; the one the file names when absent. */
+  theme?: Theme;
 }
 
 /**
@@ -47,6 +51,7 @@ export function buildOutputs(
   inputs: BuildInputs = {},
 ): BuildResult {
   const result: BuildResult = { files: [], warnings: [] };
+  const theme = inputs.theme ?? themeOf(benchmark.style);
   const write = (relativePath: string, content: string | Buffer) => {
     const path = join(outputFolder, relativePath);
 
@@ -67,7 +72,7 @@ export function buildOutputs(
       let altText = "";
 
       for (const mode of card.modes) {
-        const rendered = renderCard(benchmark, content, mode, context);
+        const rendered = renderCard(benchmark, content, theme, mode, context);
         const relativePath = `${EXPORTS_FOLDER}/${exportFileName(card.id, mode)}`;
 
         write(relativePath, rendered.svg);
@@ -91,7 +96,7 @@ export function buildOutputs(
 
     for (const image of plan.images) {
       for (const mode of image.modes) {
-        const chart = renderImage(benchmark, image, mode, context, inputs.rawFiles ?? {});
+        const chart = renderImage(benchmark, image, theme, mode, context, inputs.rawFiles ?? {});
         const content = image.format === "png" ? pngOf(chart.svg, 1) : chart.svg;
 
         write(`${EXPORTS_FOLDER}/${exportFileName(image.id, mode, image.format)}`, content);
@@ -106,7 +111,9 @@ export function buildOutputs(
   }
 
   if (formats.includes("site")) {
-    const site = writeSite(benchmark, context, inputs, (relativePath, content) => write(`${SITE_FOLDER}/${relativePath}`, content));
+    const site = writeSite(benchmark, context, { ...inputs, theme }, (relativePath, content) =>
+      write(`${SITE_FOLDER}/${relativePath}`, content),
+    );
 
     result.warnings.push(...site.warnings);
     result.site = site;

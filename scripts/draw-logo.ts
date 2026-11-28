@@ -5,7 +5,8 @@
 // usage: pnpm exec tsx scripts/draw-logo.ts
 import { writeFileSync } from "node:fs";
 import { pngOf } from "../src/render/png.js";
-import { CAP_HEIGHT_RATIO, SvgTextRenderer } from "../src/render/svg-text.js";
+import { SvgTextRenderer } from "../src/render/svg-text.js";
+import { ASTROLABE } from "../src/themes/astrolabe.js";
 
 /** In the mark's own units: the outer ring's radius is 200, and the star on it reaches 234 from the centre. */
 const INNER_RING = 108;
@@ -57,9 +58,9 @@ function icon(size: number): string {
 
 /** The mark and the name on one line, the mark centred on the capitals and about twice their height, as the hero sets its title. */
 function banner(mode: keyof typeof INK): string {
-  const text = new SvgTextRenderer();
+  const text = new SvgTextRenderer(ASTROLABE);
   const style = { weight: 500, size: 56, tracking: -0.035 } as const;
-  const capHeight = style.size * CAP_HEIGHT_RATIO;
+  const capHeight = text.capHeight(style.size);
   const markExtent = capHeight * 1.1;
   const margin = 8;
   const height = Math.ceil(2 * (markExtent + margin));
