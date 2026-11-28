@@ -90,6 +90,17 @@ export const ASTROLABE: Theme = {
       scale: { weight: 400, size: 12, mono: true },
       counts: { weight: 400, size: 14, lineHeight: 21, mono: true },
     },
+    page: {
+      sizes: { micro: 10, caption: 11, small: 12, compact: 13, ui: 14, body: 15, lead: 16 },
+      lineHeight: 1.55,
+      weights: { regular: 400, medium: 500, strong: 600 },
+      labels: { capitals: true, tracking: { label: 0.04, column: 0.05, tag: 0.06, rail: 0.02 } },
+      title: { smallest: 34, largest: 54, fluid: 4.4, lineHeight: 1.06, tracking: -0.038 },
+      figure: { smallest: 56, largest: 88, fluid: 7, lineHeight: 0.9, tracking: -0.055 },
+      figureUnit: { size: 22, tracking: -0.01 },
+      heading: { smallest: 28, largest: 28, lineHeight: 1.18, tracking: -0.025 },
+      stepFigure: { smallest: 34, largest: 34, lineHeight: 1, tracking: -0.04 },
+    },
   },
   page: {
     width: 1180,
@@ -99,8 +110,11 @@ export const ASTROLABE: Theme = {
     railFrom: 1400,
     singleColumnBelow: 980,
     narrowBelow: 560,
+    radius: { mark: 2, control: 6 },
   },
   motion: {
+    enabled: true,
     easeOut: "cubic-bezier(0.16, 1, 0.3, 1)",
+    arrival: 900,
   },
 };

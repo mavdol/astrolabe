@@ -1,7 +1,7 @@
 import type { RawFile } from "../../compute/raw-data.js";
 import type { Benchmark, Comparison, Metric, Results } from "../../schema/benchmark.js";
 import type { Block, ChartBlock, HeadlineBlock, SummaryBlock, TableBlock } from "../../schema/presentation.js";
-import type { Mode } from "../../themes/theme.js";
+import type { Mode, Theme } from "../../themes/theme.js";
 import { addsInformation, detailsOf, isFirmVerdict, measuredOf, pairOf } from "../card.js";
 import {
   breakdownOf,
@@ -64,6 +64,8 @@ import { escapeHtml, paragraphsOf, tableOf, withLinks } from "./html.js";
 
 export interface PageInputs {
   benchmark: Benchmark;
+  /** The theme the file names, which draws the page. */
+  theme: Theme;
   lookup: Lookup;
   context: BuildContext;
   rawFiles: Record<string, RawFile>;

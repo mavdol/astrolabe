@@ -82,6 +82,40 @@ export interface ThemeFont {
   glyphs: GlyphData;
 }
 
+/** Large text: its size follows the screen's width between a smallest and a largest, unless both are the same. */
+export interface DisplayStyle {
+  /** In px, on narrow screens. */
+  smallest: number;
+  /** In px, on wide screens. */
+  largest: number;
+  /** How the size follows the screen between the two, in vw. */
+  fluid?: number;
+  lineHeight: number;
+  /** Letter spacing in em. */
+  tracking: number;
+}
+
+/** The page's type: steps for running text and small print, weights, labels and the large text. */
+export interface PageType {
+  /** In px, from the ruler's labels to the lead paragraphs. */
+  sizes: Record<"micro" | "caption" | "small" | "compact" | "ui" | "body" | "lead", number>;
+  /** The line height of running text, as a multiple of its size. */
+  lineHeight: number;
+  /** Text as written, text that stands out (headings, names, figures), and the strongest emphasis. */
+  weights: Record<"regular" | "medium" | "strong", FontWeight>;
+  /** Labels, column heads, tags and the ruler's labels: their tracking in em, and whether they are set in capitals. */
+  labels: { capitals: boolean; tracking: Record<"label" | "column" | "tag" | "rail", number> };
+  /** The question at the top of the page. */
+  title: DisplayStyle;
+  /** A headline's figure, and the unit beside it. */
+  figure: DisplayStyle;
+  figureUnit: { size: number; tracking: number };
+  /** A chapter's title. */
+  heading: DisplayStyle;
+  /** The figures of the method's steps. */
+  stepFigure: DisplayStyle;
+}
+
 /**
  * Everything a design fixes: colours of each mode, faces, type and measures. The file decides what is
  * shown and in which arrangement; the theme decides how it looks.
@@ -98,6 +132,7 @@ export interface Theme {
     /** The README card. */
     card: Record<"eyebrow" | "title" | "label" | "effect" | "heading" | "name" | "detail" | "warning" | "counts", LinedTextStyle> &
       Record<"effectUnit" | "chip" | "scale", TextStyle>;
+    page: PageType;
   };
   page: {
     /** The width of the page's frame; charts are drawn to fit inside it. */
@@ -113,10 +148,19 @@ export interface Theme {
     singleColumnBelow: number;
     /** Below this width charts switch to their narrow version. */
     narrowBelow: number;
+    /**
+     * Corners in px: of the small marks the page draws (swatches, bars, segments), and of its controls
+     * (tags, buttons, the tooltip, the filters). Dots stay round.
+     */
+    radius: { mark: number; control: number };
   };
   motion: {
+    /** Whether parts arrive as the reader scrolls and marks grow into place; the reader's reduced motion always wins. */
+    enabled: boolean;
     /** The easing of everything that arrives or moves. */
     easeOut: string;
+    /** How long a part takes to arrive, in ms. */
+    arrival: number;
   };
 }
 

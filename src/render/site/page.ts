@@ -1,11 +1,12 @@
 import type { Benchmark } from "../../schema/benchmark.js";
 import { isAnswerBlock, TRUST_BLOCK_TYPES, type Block } from "../../schema/presentation.js";
+import type { Theme } from "../../themes/theme.js";
 import { MAX_HEADLINES } from "../card.js";
 import { lookupOf, provenanceParts } from "../describe.js";
 import { summaryChartsOf, type SummaryChart } from "../summary.js";
 import { blockHtml, downloadLinksOf, sectionLabel, sectionLabelsOf, type PageInputs } from "./blocks.js";
-import { CHAPTER_HEAD_WIDTH, GUTTER, PAGE_WIDTH } from "./page-style.js";
 import { escapeHtml } from "./html.js";
+import { chapterFigureWidthOf } from "./page-style.js";
 
 const ASTROLABE_REPOSITORY = "https://github.com/mavdol/astrolabe";
 
@@ -98,14 +99,14 @@ export interface PageHead {
 
 /**
  * Before the first paint: whether the page may move. Revealing waits for the script; a stylesheet
- * rule shows everything anyway if the script never runs.
+ * rule shows everything anyway if the script never runs. A theme without motion leaves it out.
  */
 const HEAD_SCRIPT = `if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("motion");`;
 
 /** The page's mode, as the file sets it: dark unless it asks for light, or for the reader's own setting with auto. */
 export const pageModeOf = (benchmark: Benchmark) => benchmark.style?.mode ?? "dark";
 
-function headHtml(benchmark: Benchmark, head: PageHead): string {
+function headHtml(benchmark: Benchmark, theme: Theme, head: PageHead): string {
   const title = benchmark.results.benchmark.goal;
   const absolute = (path: string) => new URL(path, head.url!.endsWith("/") ? head.url : `${head.url}/`).toString();
   const mode = pageModeOf(benchmark);
@@ -135,15 +136,12 @@ function headHtml(benchmark: Benchmark, head: PageHead): string {
     `<meta property="og:description" content="${escapeHtml(head.description)}">`,
     ...address,
     ...preview,
-    `<script>${HEAD_SCRIPT}</script>`,
+    ...(theme.motion.enabled ? [`<script>${HEAD_SCRIPT}</script>`] : []),
     '<link rel="stylesheet" href="page.css">',
     '<script src="page.js" defer></script>',
     "</head>",
   ].join("\n");
 }
-
-/** The width of a chart beside its claim, inside the page's frame. */
-export const CHAPTER_FIGURE_WIDTH = PAGE_WIDTH - CHAPTER_HEAD_WIDTH - 2 * GUTTER - 2;
 
 /** A part of the page as the ruler lists it: where it starts, its number and its name. */
 interface RulerEntry {
@@ -181,7 +179,7 @@ function trustSectionHtml(blocks: Block[], inputs: PageInputs, number: string, i
     '<div class="chapter-body trust-body">',
     ...blocks.map(
       (block) =>
-        `<div class="block trust ${escapeHtml(block.type)}" id="${escapeHtml(block.id)}">\n${blockHtml(block, inputs, CHAPTER_FIGURE_WIDTH, number)}\n</div>`,
+        `<div class="block trust ${escapeHtml(block.type)}" id="${escapeHtml(block.id)}">\n${blockHtml(block, inputs, chapterFigureWidthOf(inputs.theme), number)}\n</div>`,
     ),
     "</div>",
     "</section>",
@@ -192,7 +190,7 @@ const TRUST_SECTION_NAME = "How it was measured";
 
 /** The whole page: the question and its answer, the parts in order with every filter state rendered in advance, the evidence. */
 export function renderPage(inputs: Omit<PageInputs, "lookup" | "sectionLabels" | "listsParts">, head: PageHead): string {
-  const { benchmark } = inputs;
+  const { benchmark, theme } = inputs;
   const lookup = lookupOf(benchmark.results);
   const rows = pageRowsOf(benchmark);
   const listsParts = rows.flat().some((block) => block.type === "methodology");
@@ -257,7 +255,7 @@ export function renderPage(inputs: Omit<PageInputs, "lookup" | "sectionLabels" |
       const number = nextNumber();
 
       sections.push(
-        `<section class="block chapter ${escapeHtml(block.type)}" id="${escapeHtml(block.id)}">\n${blockHtml(block, pageInputs, CHAPTER_FIGURE_WIDTH, number)}\n</section>`,
+        `<section class="block chapter ${escapeHtml(block.type)}" id="${escapeHtml(block.id)}">\n${blockHtml(block, pageInputs, chapterFigureWidthOf(pageInputs.theme), number)}\n</section>`,
       );
       ruler.push({ anchor: block.id, number, name: pageInputs.sectionLabels.get(block.id)! });
     }
@@ -280,7 +278,7 @@ export function renderPage(inputs: Omit<PageInputs, "lookup" | "sectionLabels" |
   return [
     "<!doctype html>",
     '<html lang="en">',
-    headHtml(benchmark, head),
+    headHtml(benchmark, theme, head),
     "<body>",
     '<div class="layout">',
     rulerHtml(ruler),
