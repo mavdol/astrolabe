@@ -567,7 +567,12 @@ describe("the site", () => {
       breakdown: "script",
       title: "Wall time",
     } as const;
-    const image = renderChart(versions, results, { width: 640, mode: "light", filterState: {}, standalone: true }, context);
+    const image = renderChart(
+      versions,
+      results,
+      { width: 640, theme: ASTROLABE, mode: "light", filterState: {}, standalone: true },
+      context,
+    );
 
     expect(image.svg, "an image travels without the page it would link to").not.toContain("part-link");
   });

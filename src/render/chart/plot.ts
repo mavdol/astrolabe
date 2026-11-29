@@ -1,4 +1,3 @@
-import { ASTROLABE } from "../../themes/astrolabe.js";
 import type { Colours, MarkerShape } from "../../themes/theme.js";
 import { escapeXml, type SvgTextRenderer } from "../svg-text.js";
 
@@ -26,8 +25,6 @@ export interface Plot {
   heightsAt(width: number, text: SvgTextRenderer): PlotHeights;
   draw(text: SvgTextRenderer, colours: Colours, area: PlotArea): DrawnPlot;
 }
-
-export const PLOT_STYLE = ASTROLABE.text.plot;
 
 /** The soft disc behind a marker, so the estimate reads first. */
 const HALO_RADIUS = 10;

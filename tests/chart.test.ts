@@ -30,7 +30,14 @@ const draw = (benchmark: Benchmark, block: ChartBlock, options: Partial<ChartOpt
   renderChart(
     benchmark,
     block,
-    { width: 640, mode: "light", standalone: false, filterState: filterState ?? defaultFilterState(benchmark), ...options },
+    {
+      width: 640,
+      theme: ASTROLABE,
+      mode: "light",
+      standalone: false,
+      filterState: filterState ?? defaultFilterState(benchmark),
+      ...options,
+    },
     context,
   );
 

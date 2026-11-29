@@ -1,5 +1,4 @@
 import type { Comparison, Value } from "../../schema/benchmark.js";
-import { ASTROLABE } from "../../themes/astrolabe.js";
 import type { Colours } from "../../themes/theme.js";
 import {
   effectAndInterval,
@@ -11,7 +10,7 @@ import {
   verdictLabel,
 } from "../describe.js";
 import { formatInterval, formatNumber } from "../number-format.js";
-import { CAP_HEIGHT_RATIO, type SvgTextRenderer } from "../svg-text.js";
+import type { SvgTextRenderer } from "../svg-text.js";
 import {
   candidateNameOf,
   directionWords,
@@ -24,17 +23,7 @@ import {
   type ChartInputs,
 } from "./chart-content.js";
 import { ChartError } from "./chart-data.js";
-import {
-  INTERVAL_STROKE,
-  intervalAcross,
-  PLOT_STYLE,
-  round,
-  taggedWith,
-  widestOf,
-  type DrawnPlot,
-  type Plot,
-  type PlotArea,
-} from "./plot.js";
+import { INTERVAL_STROKE, intervalAcross, round, taggedWith, widestOf, type DrawnPlot, type Plot, type PlotArea } from "./plot.js";
 
 /** Beyond this many rows a table reads better. */
 const LARGEST_ROW_COUNT = 10;
@@ -71,25 +60,25 @@ function drawComparisonRows(rows: ComparisonRow[], text: SvgTextRenderer, colour
     widestOf(
       text,
       sides.map((side) => side.label),
-      PLOT_STYLE.label,
+      text.styles.plot.label,
     ),
     width * LARGEST_LABEL_SHARE,
   );
   const valueWidth = widestOf(
     text,
     sides.map((side) => side.valueText),
-    PLOT_STYLE.value,
+    text.styles.plot.value,
   );
   const effectWidth = Math.max(
     widestOf(
       text,
       rows.map((row) => row.effectText),
-      PLOT_STYLE.value,
+      text.styles.plot.value,
     ),
     widestOf(
       text,
       rows.map((row) => row.detailText),
-      PLOT_STYLE.note,
+      text.styles.plot.note,
     ),
   );
   const barLeft = x + labelWidth + COLUMN_GAP;
@@ -97,20 +86,23 @@ function drawComparisonRows(rows: ComparisonRow[], text: SvgTextRenderer, colour
   const barRight = valueRight - valueWidth - COLUMN_GAP;
   const marks: string[] = [];
   const textLines: string[] = [];
-  const baselineIn = (top: number, height: number, size: number) => top + height / 2 + (size * CAP_HEIGHT_RATIO) / 2;
+  const baselineIn = (top: number, height: number, size: number) => top + height / 2 + text.capHeight(size) / 2;
   let top = area.y;
 
   if (barRight - barLeft < 40) throw new ChartError("V1", "the names and figures of these comparisons leave no room for their bars");
 
   for (const row of rows) {
-    const titleWidth = text.measure(row.title, PLOT_STYLE.heading);
+    const titleWidth = text.measure(row.title, text.styles.plot.heading);
 
     marks.push(
-      text.draw(row.title, x, baselineIn(top, HEADER_HEIGHT, PLOT_STYLE.heading.size), { ...PLOT_STYLE.heading, fill: colours.ink }),
+      text.draw(row.title, x, baselineIn(top, HEADER_HEIGHT, text.styles.plot.heading.size), {
+        ...text.styles.plot.heading,
+        fill: colours.ink,
+      }),
     );
     marks.push(
-      text.draw(row.direction, x + titleWidth + 8, baselineIn(top, HEADER_HEIGHT, PLOT_STYLE.note.size), {
-        ...PLOT_STYLE.note,
+      text.draw(row.direction, x + titleWidth + 8, baselineIn(top, HEADER_HEIGHT, text.styles.plot.note.size), {
+        ...text.styles.plot.note,
         fill: colours.secondary,
       }),
     );
@@ -126,10 +118,15 @@ function drawComparisonRows(rows: ComparisonRow[], text: SvgTextRenderer, colour
       const barHeight = lineHeight * BAR_SHARE_OF_LINE;
 
       marks.push(
-        text.draw(text.fit(side.label, PLOT_STYLE.label, labelWidth), x, baselineIn(lineTop, lineHeight, PLOT_STYLE.label.size), {
-          ...PLOT_STYLE.label,
-          fill: colours.ink,
-        }),
+        text.draw(
+          text.fit(side.label, text.styles.plot.label, labelWidth),
+          x,
+          baselineIn(lineTop, lineHeight, text.styles.plot.label.size),
+          {
+            ...text.styles.plot.label,
+            fill: colours.ink,
+          },
+        ),
       );
       marks.push(
         taggedWith(
@@ -146,8 +143,8 @@ function drawComparisonRows(rows: ComparisonRow[], text: SvgTextRenderer, colour
       }
 
       marks.push(
-        text.draw(side.valueText, valueRight, baselineIn(lineTop, lineHeight, PLOT_STYLE.value.size), {
-          ...PLOT_STYLE.value,
+        text.draw(side.valueText, valueRight, baselineIn(lineTop, lineHeight, text.styles.plot.value.size), {
+          ...text.styles.plot.value,
           fill: colours.ink,
           anchor: "end",
         }),
@@ -156,15 +153,15 @@ function drawComparisonRows(rows: ComparisonRow[], text: SvgTextRenderer, colour
     });
 
     marks.push(
-      text.draw(row.effectText, x + width, baselineIn(linesTop, lineHeight, PLOT_STYLE.value.size), {
-        ...PLOT_STYLE.value,
+      text.draw(row.effectText, x + width, baselineIn(linesTop, lineHeight, text.styles.plot.value.size), {
+        ...text.styles.plot.value,
         fill: colours.ink,
         anchor: "end",
       }),
     );
     marks.push(
-      text.draw(row.detailText, x + width, baselineIn(linesTop + lineHeight, lineHeight, PLOT_STYLE.note.size), {
-        ...PLOT_STYLE.note,
+      text.draw(row.detailText, x + width, baselineIn(linesTop + lineHeight, lineHeight, text.styles.plot.note.size), {
+        ...text.styles.plot.note,
         fill: colours.secondary,
         anchor: "end",
       }),
@@ -196,7 +193,7 @@ export function comparisonRowsContent(inputs: ChartInputs): ChartContent {
 
   const comparisonById = new Map((lookup.results.comparisons ?? []).map((comparison) => [comparison.id, comparison]));
   const series = seriesOf(inputs);
-  const { ink, series: greys } = ASTROLABE.colours[inputs.mode];
+  const { ink, series: greys } = inputs.theme.colours[inputs.mode];
   const baselineColour = greys[greys.length - 1];
   const colourOf = (candidate: string) => {
     const colour = series.get(candidate)!.colour;

@@ -3,7 +3,7 @@ import { basename, dirname, isAbsolute, normalize, resolve } from "node:path";
 import type { RawFile } from "../../compute/raw-data.js";
 import type { Benchmark } from "../../schema/benchmark.js";
 import type { Comparison } from "../../schema/benchmark.js";
-import { themeOf } from "../../themes/shipped.js";
+import type { Theme } from "../../themes/theme.js";
 import { cardAltText, cardContentOf, MAX_HEADLINES, measuredOf, pairOf, renderCard } from "../card.js";
 import { comparisonsOfChart, countsByVerdict, summaryChartOf, summaryChartsOf, summaryClaimOf, type SummaryChart } from "../summary.js";
 import { effectAndInterval, lookupOf, lowerFirstLetterOfWord, verdictLabel, type BuildContext } from "../describe.js";
@@ -32,10 +32,10 @@ function evidencePathOf(rawPath: string, rawId: string): string {
 }
 
 /** The README card of the first headline, centred on an image of the link preview's shape. */
-function cardPreviewSvg(benchmark: Benchmark, context: BuildContext): { svg: string; alt: string } {
+function cardPreviewSvg(benchmark: Benchmark, theme: Theme, context: BuildContext): { svg: string; alt: string } {
   const firstHeadline = (benchmark.blocks ?? []).find((block) => block.type === "headline");
   const content = firstHeadline ? cardContentOf(benchmark, [firstHeadline.id]) : cardContentOf(benchmark);
-  const card = renderCard(benchmark, content, "light", context);
+  const card = renderCard(benchmark, content, theme, "light", context);
   const [cardWidth, cardHeight] = [/width="(\d+)"/, /height="(\d+)"/].map((pattern) => Number(pattern.exec(card.svg)![1]));
   const { width, height } = IMAGE_SIZES.wide;
   const scale = Math.min((width * (1 - 2 * CARD_MARGIN)) / cardWidth, (height * (1 - 2 * CARD_MARGIN)) / cardHeight);
@@ -46,22 +46,27 @@ function cardPreviewSvg(benchmark: Benchmark, context: BuildContext): { svg: str
   );
 
   return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${themeOf(benchmark.style).colours.light.background}"/>${placed}</svg>`,
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${theme.colours.light.background}"/>${placed}</svg>`,
     alt: cardAltText(benchmark, content),
   };
 }
 
 /** The image a shared link shows: the first wide PNG the file declares, or else its first headline. */
-function previewImageOf(benchmark: Benchmark, context: BuildContext, rawFiles: Record<string, RawFile>): { png: Buffer; alt: string } {
+function previewImageOf(
+  benchmark: Benchmark,
+  theme: Theme,
+  context: BuildContext,
+  rawFiles: Record<string, RawFile>,
+): { png: Buffer; alt: string } {
   const wideImage = exportPlanOf(benchmark).images.find((image) => image.size === "wide" && image.format === "png");
 
   if (wideImage) {
-    const chart = renderImage(benchmark, wideImage, "light", context, rawFiles);
+    const chart = renderImage(benchmark, wideImage, theme, "light", context, rawFiles);
 
     return { png: pngOf(chart.svg, 1), alt: chart.altText };
   }
 
-  const card = cardPreviewSvg(benchmark, context);
+  const card = cardPreviewSvg(benchmark, theme, context);
 
   return { png: pngOf(card.svg, 1), alt: card.alt };
 }
@@ -113,7 +118,7 @@ export function answerOf(benchmark: Benchmark): string {
 export function writeSite(
   benchmark: Benchmark,
   context: BuildContext,
-  inputs: { rawFiles?: Record<string, RawFile>; sourcePath?: string; url?: string },
+  inputs: { theme: Theme; rawFiles?: Record<string, RawFile>; sourcePath?: string; url?: string },
   write: (relativePath: string, content: string | Buffer) => void,
 ): WrittenSite {
   const site: WrittenSite = { copied: [], warnings: [] };
@@ -150,7 +155,7 @@ export function writeSite(
       `the site carries ${Math.round(evidenceBytes / 1024 / 1024)} MB of raw data: a host may refuse it, and readers download it whole`,
     );
 
-  const theme = themeOf(benchmark.style);
+  const theme = inputs.theme;
 
   for (const file of fontFilesOf(theme)) write(`fonts/${file}`, readFileSync(new URL(`fonts/${file}`, ASSETS)));
 
@@ -175,7 +180,7 @@ export function writeSite(
   const head: PageHead = { url: inputs.url, description };
 
   if (inputs.url) {
-    const preview = previewImageOf(benchmark, context, rawFiles);
+    const preview = previewImageOf(benchmark, theme, context, rawFiles);
 
     write(PREVIEW_IMAGE, preview.png);
     head.previewImage = { path: PREVIEW_IMAGE, alt: preview.alt, width: IMAGE_SIZES.wide.width, height: IMAGE_SIZES.wide.height };

@@ -2,7 +2,7 @@ import type { Value } from "../../schema/benchmark.js";
 import type { Colours, SeriesStyle } from "../../themes/theme.js";
 import { finestDecimals, lowerFirstLetterOfWord, STATISTIC_WORD, valueDecimals } from "../describe.js";
 import { formatInterval, formatLevel, formatNumber, type Decimals } from "../number-format.js";
-import { CAP_HEIGHT_RATIO, type SvgTextRenderer } from "../svg-text.js";
+import type { SvgTextRenderer } from "../svg-text.js";
 import {
   candidateNameOf,
   comparisonsOn,
@@ -17,7 +17,7 @@ import {
   type ChartInputs,
 } from "./chart-content.js";
 import { ChartError, metricOf, nodesOf } from "./chart-data.js";
-import { intervalUpwards, PLOT_STYLE, poppingMarker, round, taggedWith, widestOf, type DrawnPlot, type PlotArea } from "./plot.js";
+import { intervalUpwards, poppingMarker, round, taggedWith, widestOf, type DrawnPlot, type PlotArea } from "./plot.js";
 import { linearScale, logScale } from "./scale.js";
 
 interface LinePoint {
@@ -54,8 +54,8 @@ const DODGE = 4;
 function drawLines(plot: LinePlot, text: SvgTextRenderer, colours: Colours, area: PlotArea): DrawnPlot {
   const marks: string[] = [];
   const textLines: string[] = [];
-  const tickStyle = { ...PLOT_STYLE.tick, fill: colours.secondary };
-  const capHeight = (size: number) => size * CAP_HEIGHT_RATIO;
+  const tickStyle = { ...text.styles.plot.tick, fill: colours.secondary };
+  const capHeight = (size: number) => text.capHeight(size);
   const plotTop = area.y + TOP_GAP;
   const plotBottom = area.y + area.height - X_LABELS_HEIGHT;
   const targetTicks = plotBottom - plotTop < 200 ? 3 : 5;
@@ -67,14 +67,14 @@ function drawLines(plot: LinePlot, text: SvgTextRenderer, colours: Colours, area
     widestOf(
       text,
       provisional.ticks.map((tick) => plot.tickText(tick, provisional.tickDecimals)),
-      PLOT_STYLE.tick,
+      text.styles.plot.tick,
     ) +
     8;
   const endLabelWidth = Math.min(
     widestOf(
       text,
       plot.lines.map((line) => line.label),
-      PLOT_STYLE.label,
+      text.styles.plot.label,
     ) + END_LABEL_GAP,
     area.width * LARGEST_END_LABEL_SHARE,
   );
@@ -102,8 +102,8 @@ function drawLines(plot: LinePlot, text: SvgTextRenderer, colours: Colours, area
   plot.xLabels.forEach((label, index) => {
     if (index % labelEvery !== 0) return;
 
-    const fitted = text.fit(label, PLOT_STYLE.tick, step * labelEvery - 4);
-    const width = text.measure(fitted, PLOT_STYLE.tick);
+    const fitted = text.fit(label, text.styles.plot.tick, step * labelEvery - 4);
+    const width = text.measure(fitted, text.styles.plot.tick);
 
     marks.push(text.draw(fitted, xOf(index, (plot.lines.length - 1) / 2) - width / 2, plotBottom + 8 + capHeight(12), tickStyle));
   });
@@ -174,11 +174,11 @@ function drawLines(plot: LinePlot, text: SvgTextRenderer, colours: Colours, area
     marks.push(
       taggedWith(
         text.draw(
-          text.fit(end.label, PLOT_STYLE.label, endLabelWidth - END_LABEL_GAP),
+          text.fit(end.label, text.styles.plot.label, endLabelWidth - END_LABEL_GAP),
           plotRight + END_LABEL_GAP,
           end.y + capHeight(13) / 2,
           {
-            ...PLOT_STYLE.label,
+            ...text.styles.plot.label,
             fill: colours.ink,
           },
         ),

@@ -1,10 +1,9 @@
 import type { RawFile } from "../../compute/raw-data.js";
 import type { Benchmark } from "../../schema/benchmark.js";
 import type { ChartBlock } from "../../schema/presentation.js";
-import { ASTROLABE } from "../../themes/astrolabe.js";
-import { fontStackOf, type LinedTextStyle, type Mode } from "../../themes/theme.js";
+import { fontStackOf, type LinedTextStyle, type Mode, type Theme } from "../../themes/theme.js";
 import { lookupOf, provenanceParts, resolveTemplates, type BuildContext, type Lookup } from "../describe.js";
-import { CAP_HEIGHT_RATIO, escapeXml, SvgTextRenderer } from "../svg-text.js";
+import { escapeXml, SvgTextRenderer } from "../svg-text.js";
 import { tickMark, TICK_MARK_WIDTH } from "../card.js";
 import {
   asSentence,
@@ -33,6 +32,8 @@ export interface ChartOptions {
   width: number;
   /** A fixed height, for an image of a set shape; without it the chart is as tall as its content needs. */
   height?: number;
+  /** The theme that draws the chart, with the mode among its colours. */
+  theme: Theme;
   mode: Mode;
   filterState: FilterState;
   /** A file that travels alone carries its own background and its provenance line. */
@@ -73,8 +74,6 @@ export interface RenderedChart {
   charactersWithoutGlyph: string[];
 }
 
-const STYLE = ASTROLABE.text.chartImage;
-
 const PADDING = 32;
 
 /** The space between the parts around the plot; an image of a set shape keeps it tighter, to leave the plot its room. */
@@ -103,8 +102,8 @@ function keyLayoutOf(parts: ReadingPart[], text: SvgTextRenderer, width: number)
 
   for (const part of parts) {
     const words = capitalised(part.text);
-    const lines = text.wrap(words, STYLE.foot, textRoom);
-    const entryWidth = lines.length === 1 ? KEY_MARK_WIDTH + KEY_MARK_GAP + text.measure(words, STYLE.foot) : width;
+    const lines = text.wrap(words, text.styles.chartImage.foot, textRoom);
+    const entryWidth = lines.length === 1 ? KEY_MARK_WIDTH + KEY_MARK_GAP + text.measure(words, text.styles.chartImage.foot) : width;
 
     if (x > 0 && x + entryWidth > width) {
       [x, y, rowHeight] = [0, y + rowHeight + KEY_ROW_GAP, 0];
@@ -112,7 +111,7 @@ function keyLayoutOf(parts: ReadingPart[], text: SvgTextRenderer, width: number)
 
     entries.push({ mark: part.mark!, lines, x, y });
     x += entryWidth + KEY_COLUMN_GAP;
-    rowHeight = Math.max(rowHeight, lines.length * STYLE.foot.lineHeight);
+    rowHeight = Math.max(rowHeight, lines.length * text.styles.chartImage.foot.lineHeight);
   }
 
   return { entries, height: entries.length > 0 ? y + rowHeight : 0 };
@@ -226,10 +225,11 @@ export function renderChart(benchmark: Benchmark, block: ChartBlock, options: Ch
   if (!results.computed) throw new Error("the results have not been computed: run astrolabe compute first");
 
   const lookup = lookupOf(results);
-  const colours = ASTROLABE.colours[options.mode];
+  const colours = options.theme.colours[options.mode];
   const common = {
     benchmark,
     lookup,
+    theme: options.theme,
     mode: options.mode,
     compact: options.height !== undefined,
     rawFiles: options.rawFiles ?? {},
@@ -238,7 +238,7 @@ export function renderChart(benchmark: Benchmark, block: ChartBlock, options: Ch
   const sharedExtent = sharedExtentOf(block, benchmark, lookup, common);
   const content = contentOf({ ...common, block, filterState: options.filterState, sharedExtent });
   const plotOnly = options.plotOnly === true;
-  const text = new SvgTextRenderer({ realText: plotOnly });
+  const text = new SvgTextRenderer(options.theme, { realText: plotOnly });
   const marks: string[] = [];
   const textLines: string[] = [];
   const padding = options.standalone && !plotOnly ? PADDING : 0;
@@ -257,11 +257,11 @@ export function renderChart(benchmark: Benchmark, block: ChartBlock, options: Ch
 
   const decorated = !plotOnly;
   const spacing = options.height === undefined ? SPACING.roomy : SPACING.tight;
-  const headingStyle = options.height === undefined ? STYLE.title : STYLE.tightTitle;
+  const headingStyle = options.height === undefined ? text.styles.chartImage.title : text.styles.chartImage.tightTitle;
   const labelLines = decorated
     ? text.wrapParts(
         content.subtitle.split(" · ").map((part) => part.toUpperCase()),
-        STYLE.subtitle,
+        text.styles.chartImage.subtitle,
         innerWidth - TICK_MARK_WIDTH,
       )
     : [];
@@ -269,10 +269,10 @@ export function renderChart(benchmark: Benchmark, block: ChartBlock, options: Ch
   const headingLines = decorated ? text.wrap(reading ? `${claimed} ${reading}` : claimed, headingStyle, innerWidth) : [];
   const readingParts = (content.howToReadParts ?? []).filter((part) => part.text);
   const keyed = readingParts.filter((part) => part.mark);
-  const provenanceLines = decorated && options.standalone ? text.wrapParts(provenanceItems, STYLE.foot, innerWidth) : [];
-  const footLines = (count: number) => count * STYLE.foot.lineHeight;
+  const provenanceLines = decorated && options.standalone ? text.wrapParts(provenanceItems, text.styles.chartImage.foot, innerWidth) : [];
+  const footLines = (count: number) => count * text.styles.chartImage.foot.lineHeight;
   const headerHeight = decorated
-    ? labelLines.length * STYLE.subtitle.lineHeight +
+    ? labelLines.length * text.styles.chartImage.subtitle.lineHeight +
       spacing.underLabel +
       headingLines.length * headingStyle.lineHeight +
       spacing.underHeading
@@ -285,7 +285,7 @@ export function renderChart(benchmark: Benchmark, block: ChartBlock, options: Ch
           .map((part) => part.text)
           .join(" ")
       : content.howToRead;
-    const saidLines = text.wrap(saidText, STYLE.foot, innerWidth);
+    const saidLines = text.wrap(saidText, text.styles.chartImage.foot, innerWidth);
     const height =
       spacing.underRule +
       (key?.height ?? 0) +
@@ -318,16 +318,16 @@ export function renderChart(benchmark: Benchmark, block: ChartBlock, options: Ch
   const height = options.height ?? Math.ceil(fixedHeight + plotHeight);
   const drawLine = (line: string, x: number, top: number, style: LinedTextStyle, fill: string) => {
     textLines.push(line);
-    marks.push(text.draw(line, x, top + style.size * CAP_HEIGHT_RATIO + (style.lineHeight - style.size) / 2, { ...style, fill }));
+    marks.push(text.draw(line, x, top + text.capHeight(style.size) + (style.lineHeight - style.size) / 2, { ...style, fill }));
   };
   let y = padding;
 
   if (decorated) {
-    marks.push(tickMark(padding, y + STYLE.subtitle.lineHeight / 2, colours));
+    marks.push(tickMark(padding, y + text.styles.chartImage.subtitle.lineHeight / 2, colours));
 
     for (const line of labelLines) {
-      drawLine(line, padding + TICK_MARK_WIDTH, y, STYLE.subtitle, colours.secondary);
-      y += STYLE.subtitle.lineHeight;
+      drawLine(line, padding + TICK_MARK_WIDTH, y, text.styles.chartImage.subtitle, colours.secondary);
+      y += text.styles.chartImage.subtitle.lineHeight;
     }
 
     y += spacing.underLabel;
@@ -338,7 +338,7 @@ export function renderChart(benchmark: Benchmark, block: ChartBlock, options: Ch
     for (const line of headingLines) {
       const inkLength = Math.max(0, Math.min(line.length, claimed.length - offset));
       const [ink, grey] = [line.slice(0, inkLength), line.slice(inkLength).trimStart()];
-      const baseline = y + headingStyle.size * CAP_HEIGHT_RATIO + (headingStyle.lineHeight - headingStyle.size) / 2;
+      const baseline = y + text.capHeight(headingStyle.size) + (headingStyle.lineHeight - headingStyle.size) / 2;
 
       textLines.push(line);
 
@@ -383,25 +383,31 @@ export function renderChart(benchmark: Benchmark, block: ChartBlock, options: Ch
       const [x, top] = [padding + entry.x, footerY + entry.y];
 
       marks.push(
-        `<g transform="translate(${x} ${top + (STYLE.foot.lineHeight - KEY_MARK_HEIGHT) / 2})">${keyMarkOf(entry.mark, keyPaint)}</g>`,
+        `<g transform="translate(${x} ${top + (text.styles.chartImage.foot.lineHeight - KEY_MARK_HEIGHT) / 2})">${keyMarkOf(entry.mark, keyPaint)}</g>`,
       );
       entry.lines.forEach((line, index) =>
-        drawLine(line, x + KEY_MARK_WIDTH + KEY_MARK_GAP, top + index * STYLE.foot.lineHeight, STYLE.foot, colours.secondary),
+        drawLine(
+          line,
+          x + KEY_MARK_WIDTH + KEY_MARK_GAP,
+          top + index * text.styles.chartImage.foot.lineHeight,
+          text.styles.chartImage.foot,
+          colours.secondary,
+        ),
       );
     }
 
     if (key) footerY += key.height + (saidLines.length > 0 ? spacing.inFooter : 0);
 
     for (const line of saidLines) {
-      drawLine(line, padding, footerY, STYLE.foot, colours.secondary);
-      footerY += STYLE.foot.lineHeight;
+      drawLine(line, padding, footerY, text.styles.chartImage.foot, colours.secondary);
+      footerY += text.styles.chartImage.foot.lineHeight;
     }
 
     if (provenanceLines.length > 0) footerY += spacing.inFooter;
 
     for (const line of provenanceLines) {
-      drawLine(line, padding, footerY, STYLE.foot, colours.quiet);
-      footerY += STYLE.foot.lineHeight;
+      drawLine(line, padding, footerY, text.styles.chartImage.foot, colours.quiet);
+      footerY += text.styles.chartImage.foot.lineHeight;
     }
   }
 
@@ -418,7 +424,7 @@ export function renderChart(benchmark: Benchmark, block: ChartBlock, options: Ch
   const opening = plotOnly
     ? [
         `<svg xmlns="http://www.w3.org/2000/svg" width="${options.width}" height="${height}" viewBox="0 0 ${options.width} ${height}" role="img" aria-label="${escapeXml(altText)}"`,
-        ` font-family="${fontStackOf(ASTROLABE.fonts.text)}">`,
+        ` font-family="${fontStackOf(options.theme.fonts.text)}">`,
       ]
     : [
         `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(options.width * enlargement)}" height="${Math.round(height * enlargement)}" viewBox="0 0 ${options.width} ${height}" role="img" aria-labelledby="title description"`,

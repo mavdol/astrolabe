@@ -15,6 +15,7 @@ import type { Issue } from "../rules/registry.js";
 import { standingsOn } from "../render/standing.js";
 import type { Benchmark } from "../schema/benchmark.js";
 import type { ChartBlock } from "../schema/presentation.js";
+import { themeOf } from "../themes/shipped.js";
 
 /** The width a chart has on the page when it is alone in its row. */
 const PAGE_CHART_WIDTH = 640;
@@ -92,7 +93,12 @@ export function checkCharts(benchmark: Benchmark, rawFiles: Record<string, RawFi
 
     for (const filterState of statesByBlock.get(block.id)!) {
       try {
-        renderChart(benchmark, block, { width: PAGE_CHART_WIDTH, mode: "light", filterState, standalone: false, rawFiles }, CHECK_CONTEXT);
+        renderChart(
+          benchmark,
+          block,
+          { width: PAGE_CHART_WIDTH, theme: themeOf(benchmark.style), mode: "light", filterState, standalone: false, rawFiles },
+          CHECK_CONTEXT,
+        );
       } catch (failure) {
         report(failure, filterState);
       }
@@ -112,6 +118,7 @@ export function checkCharts(benchmark: Benchmark, rawFiles: Record<string, RawFi
         {
           width: layoutWidth,
           height: Math.round((height * layoutWidth) / width),
+          theme: themeOf(benchmark.style),
           mode: "light",
           filterState: image.filterState,
           standalone: true,

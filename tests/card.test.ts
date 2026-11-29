@@ -19,7 +19,7 @@ const context = { generatorVersion: "0.1.0", buildDate: "2026-11-15" };
 describe("the README card", () => {
   const speech = loadBenchmark("speech-to-text");
   const readmeHeadlines = ["headline-clean", "headline-time", "headline-medium"];
-  const card = renderCard(speech, cardContentOf(speech, readmeHeadlines), "light", context);
+  const card = renderCard(speech, cardContentOf(speech, readmeHeadlines), ASTROLABE, "light", context);
 
   it("is a standalone image: no text element, no script, no external resource", () => {
     expect(card.svg).not.toMatch(/<text|<script|<foreignObject|<image|@import|url\(/);
@@ -106,7 +106,7 @@ describe("the README card", () => {
 
   it("names the pair once when every headline shares it, else what each cell compares", () => {
     const parsers = loadBenchmark("json-cli-parse");
-    const shared = renderCard(parsers, cardContentOf(parsers, ["headline-time", "headline-memory"]), "light", context);
+    const shared = renderCard(parsers, cardContentOf(parsers, ["headline-time", "headline-memory"]), ASTROLABE, "light", context);
 
     expect(shared.textLines[0]).toBe("json-cli-parse v1.0.0 · FASTJSON AGAINST STDJSON");
     expect(shared.textLines).not.toContain("AGAINST STDJSON");
@@ -119,7 +119,7 @@ describe("the README card", () => {
 
   it("draws a difference as a dot, its interval as a capped line and the smallest difference that matters as a band", () => {
     const suite = loadBenchmark("support-assistant-eval");
-    const svg = renderCard(suite, cardContentOf(suite), "light", context).svg;
+    const svg = renderCard(suite, cardContentOf(suite), ASTROLABE, "light", context).svg;
 
     expect(svg.match(/<circle [^>]*r="5"/g)).toHaveLength(3);
     expect(
@@ -129,7 +129,7 @@ describe("the README card", () => {
   });
 
   it("changes only its colours between light and dark", () => {
-    const dark = renderCard(speech, cardContentOf(speech, readmeHeadlines), "dark", context);
+    const dark = renderCard(speech, cardContentOf(speech, readmeHeadlines), ASTROLABE, "dark", context);
 
     expect(dark.textLines).toEqual(card.textLines);
     expect(dark.svg).not.toBe(card.svg);
@@ -141,7 +141,7 @@ describe("the README card", () => {
   });
 
   it("is the same bytes for the same results and date", () => {
-    expect(renderCard(speech, cardContentOf(speech, readmeHeadlines), "light", context).svg).toBe(card.svg);
+    expect(renderCard(speech, cardContentOf(speech, readmeHeadlines), ASTROLABE, "light", context).svg).toBe(card.svg);
   });
 });
 
@@ -149,7 +149,7 @@ describe("what a card shows", () => {
   it("shows at most three primary comparisons by default and says how many it leaves out", () => {
     const usability = loadBenchmark("notes-apps-onboarding");
     const content = cardContentOf(usability);
-    const lines = renderCard(usability, content, "light", context).textLines;
+    const lines = renderCard(usability, content, ASTROLABE, "light", context).textLines;
 
     expect(content.headlines).toHaveLength(MAX_HEADLINES);
     expect(content.omitted).toHaveLength(1);
@@ -159,7 +159,7 @@ describe("what a card shows", () => {
 
   it("never shows a group alone: the best and worst of the groups below it come with it", () => {
     const suite = loadBenchmark("support-assistant-eval");
-    const lines = renderCard(suite, cardContentOf(suite), "light", context).textLines;
+    const lines = renderCard(suite, cardContentOf(suite), ASTROLABE, "light", context).textLines;
 
     expect(lines.join(" ")).toContain("From −1.5 to +14 points across categories");
   });
@@ -167,7 +167,7 @@ describe("what a card shows", () => {
   it("uses the headline blocks an export names, with their titles filled from the results", () => {
     const parsers = loadBenchmark("json-cli-parse");
     const content = cardContentOf(parsers, ["headline-time", "headline-memory"]);
-    const lines = renderCard(parsers, content, "light", context).textLines;
+    const lines = renderCard(parsers, content, ASTROLABE, "light", context).textLines;
 
     expect(content.headlines.map((headline) => headline.comparison.id)).toEqual(["wall_time__fastjson", "peak_rss__fastjson"]);
     expect(lines).toContain("WALL TIME");
@@ -177,7 +177,7 @@ describe("what a card shows", () => {
   it("says how many primary comparisons a card leaves out, also when the export picks its headlines", () => {
     const geocoding = loadBenchmark("geocoding-apis");
     const content = cardContentOf(geocoding, ["headline-p50", "headline-match"]);
-    const lines = renderCard(geocoding, content, "light", context).textLines;
+    const lines = renderCard(geocoding, content, ASTROLABE, "light", context).textLines;
 
     expect(content.omitted).toHaveLength(2);
     expect(lines, "counted by verdict, so leaving a loss out hides nothing").toContain(
@@ -188,9 +188,9 @@ describe("what a card shows", () => {
 
 describe("reading a card at a glance", () => {
   const parsers = loadBenchmark("json-cli-parse");
-  const parsersCard = renderCard(parsers, cardContentOf(parsers, ["headline-time", "headline-memory"]), "light", context);
+  const parsersCard = renderCard(parsers, cardContentOf(parsers, ["headline-time", "headline-memory"]), ASTROLABE, "light", context);
   const suite = loadBenchmark("support-assistant-eval");
-  const suiteCard = renderCard(suite, cardContentOf(suite), "light", context);
+  const suiteCard = renderCard(suite, cardContentOf(suite), ASTROLABE, "light", context);
 
   it("names the benchmark and its version first, as the site does, then what it compares", () => {
     expect(suiteCard.textLines[0]).toBe("support-assistant-eval v1.2.0 · MODEL A AGAINST MODEL B");
@@ -216,7 +216,13 @@ describe("reading a card at a glance", () => {
   it("keeps every figure and verdict inside its cell, even with four headlines and a declared value", () => {
     const geocoding = loadBenchmark("geocoding-apis");
     const primary = geocoding.results.comparisons!.filter((comparison) => comparison.role === "primary");
-    const card = renderCard(geocoding, { headlines: primary.map((comparison) => ({ comparison })), omitted: [] }, "light", context);
+    const card = renderCard(
+      geocoding,
+      { headlines: primary.map((comparison) => ({ comparison })), omitted: [] },
+      ASTROLABE,
+      "light",
+      context,
+    );
     const svg = card.svg;
     const chips = [...svg.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="25" rx="6"/g)].map((match) => [
       Number(match[1]),
@@ -231,7 +237,7 @@ describe("reading a card at a glance", () => {
     const unitStarts = [...svg.matchAll(new RegExp(`translate\\(([\\d.]+) [\\d.]+\\) scale\\(${unitScale} `, "g"))].map((match) =>
       Number(match[1]),
     );
-    const pointsEnd = unitStarts[2] + new SvgTextRenderer().measure("points", ASTROLABE.text.card.effectUnit);
+    const pointsEnd = unitStarts[2] + new SvgTextRenderer(ASTROLABE).measure("points", ASTROLABE.text.card.effectUnit);
 
     expect(unitStarts, "one unit per figure").toHaveLength(4);
     expect(pointsEnd, "the unit after +1.2 ends inside the third cell").toBeLessThanOrEqual(600);
@@ -250,10 +256,10 @@ describe("reading a card at a glance", () => {
     const headline = (parsers.blocks as { id: string; title?: string }[]).find((block) => block.id === "headline-memory")!;
 
     headline.title = "{candidate:fastjson} likely uses less memory: {effect:peak_rss__fastjson}";
-    const restating = renderCard(parsers, cardContentOf(parsers, ["headline-memory"]), "light", context).textLines.join(" ");
+    const restating = renderCard(parsers, cardContentOf(parsers, ["headline-memory"]), ASTROLABE, "light", context).textLines.join(" ");
 
     headline.title = "{candidate:fastjson} stays under the CI runner's limit";
-    const adding = renderCard(parsers, cardContentOf(parsers, ["headline-memory"]), "light", context).textLines.join(" ");
+    const adding = renderCard(parsers, cardContentOf(parsers, ["headline-memory"]), ASTROLABE, "light", context).textLines.join(" ");
 
     expect(restating).not.toContain("uses less memory");
     expect(adding).toContain("under the CI runner's limit");
@@ -264,7 +270,7 @@ describe("reading a card at a glance", () => {
 
     suite.blocks = [{ id: "summary-accuracy", type: "summary", metric: "accuracy" }, ...suite.blocks!];
     const content = cardContentOf(suite, ["summary-accuracy"]);
-    const card = renderCard(suite, content, "light", context);
+    const card = renderCard(suite, content, ASTROLABE, "light", context);
 
     expect(content.charts!.map((chart) => chart.summaries.map((summary) => summary.comparisons.length))).toEqual([[3]]);
     expect(content.omitted.map((comparison) => comparison.metric)).toEqual(["cost_per_item"]);
@@ -291,7 +297,13 @@ describe("reading a card at a glance", () => {
       { id: "summary-cost", type: "summary", metric: "cost_per_item", chart: "stacked-bar" },
       ...suite.blocks!,
     ];
-    const footer = renderCard(suite, cardContentOf(suite, ["summary-accuracy", "summary-cost"]), "light", context).textLines.join(" ");
+    const footer = renderCard(
+      suite,
+      cardContentOf(suite, ["summary-accuracy", "summary-cost"]),
+      ASTROLABE,
+      "light",
+      context,
+    ).textLines.join(" ");
 
     expect(footer).toContain("Each bar: the tasks, by their result against Model B.");
     expect(footer).not.toMatch(/Each bar: the \d tasks/);
@@ -301,7 +313,7 @@ describe("reading a card at a glance", () => {
     const suite = withTasksAsPrimary(loadBenchmark("support-assistant-eval"));
 
     suite.blocks = [{ id: "summary-accuracy", type: "summary", metric: "accuracy", chart: "grouped-bar" }, ...suite.blocks!];
-    const grouped = renderCard(suite, cardContentOf(suite, ["summary-accuracy"]), "light", context);
+    const grouped = renderCard(suite, cardContentOf(suite, ["summary-accuracy"]), ASTROLABE, "light", context);
 
     expect(grouped.textLines).toEqual(
       expect.arrayContaining(["Better", "Model A  1", "About the same", "Model A  0", "Unclear", "Model A  2"]),
@@ -309,7 +321,7 @@ describe("reading a card at a glance", () => {
     expect(grouped.textLines.join(" ")).toContain("Each bar: how many of the 3 tasks had that result against Model B.");
 
     suite.blocks[0] = { id: "summary-accuracy", type: "summary", metric: "accuracy", chart: "stacked-bar" };
-    const stacked = renderCard(suite, cardContentOf(suite, ["summary-accuracy"]), "light", context);
+    const stacked = renderCard(suite, cardContentOf(suite, ["summary-accuracy"]), ASTROLABE, "light", context);
 
     expect(stacked.textLines).toContain("Better  About the same  Worse  Unclear");
     expect(stacked.svg).not.toMatch(/<line x1/);
@@ -325,7 +337,7 @@ describe("reading a card at a glance", () => {
 
   it("names the candidates as peers when its summary says who is best", () => {
     const versions = versionsBenchmarkOf(4);
-    const lines = renderCard(versions, cardContentOf(versions), "light", context).textLines;
+    const lines = renderCard(versions, cardContentOf(versions), ASTROLABE, "light", context).textLines;
 
     expect(lines[0]).toContain("3 CANDIDATES");
     expect(lines).toContain("next  3 best  0 tied for best  1 behind");
@@ -345,7 +357,7 @@ describe("reading a card at a glance", () => {
   it("keeps a block title that adds information", () => {
     const usability = loadBenchmark("notes-apps-onboarding");
     const content = cardContentOf(usability, ["headline-sus", "headline-features"]);
-    const lines = renderCard(usability, content, "light", context).textLines;
+    const lines = renderCard(usability, content, ASTROLABE, "light", context).textLines;
 
     expect(lines.join(" ")).toContain("Notes B lacks offline editing");
     expect(lines).not.toContain("SUS score: inconclusive (+2 points)");
@@ -353,7 +365,7 @@ describe("reading a card at a glance", () => {
 
   it("names the metric alone when it is measured on the whole benchmark", () => {
     const suite = loadBenchmark("support-assistant-eval");
-    const lines = renderCard(suite, cardContentOf(suite), "light", context).textLines;
+    const lines = renderCard(suite, cardContentOf(suite), ASTROLABE, "light", context).textLines;
 
     expect(lines).toContain("ACCURACY");
     expect(lines.join(" ")).toContain("ACCURACY, CODING");
@@ -362,13 +374,13 @@ describe("reading a card at a glance", () => {
 
   it("says the direction once when every cell shares it, and in each cell when they differ", () => {
     const suite = loadBenchmark("support-assistant-eval");
-    const sharedLines = renderCard(suite, cardContentOf(suite), "light", context).textLines;
+    const sharedLines = renderCard(suite, cardContentOf(suite), ASTROLABE, "light", context).textLines;
 
     expect(sharedLines).toContain("Higher is better.");
     expect(sharedLines.join(" ")).not.toContain("HIGHER IS BETTER");
 
     const geocoding = loadBenchmark("geocoding-apis");
-    const mixedLines = renderCard(geocoding, cardContentOf(geocoding), "light", context).textLines;
+    const mixedLines = renderCard(geocoding, cardContentOf(geocoding), ASTROLABE, "light", context).textLines;
 
     expect(mixedLines.filter((line) => line.endsWith("LOWER IS BETTER"))).toHaveLength(2);
     expect(mixedLines.filter((line) => line.endsWith("HIGHER IS BETTER"))).toHaveLength(1);
@@ -377,7 +389,7 @@ describe("reading a card at a glance", () => {
 
   it("names the machine where its numbers were measured in a few words, only for measurements on your own machines", () => {
     const parsers = loadBenchmark("json-cli-parse");
-    const card = renderCard(parsers, cardContentOf(parsers), "light", context);
+    const card = renderCard(parsers, cardContentOf(parsers), ASTROLABE, "light", context);
 
     expect(card.textLines).toContain("Measured on 8-core x86-64 laptop · Linux 6.8 · Bare metal");
     expect(card.svg).toContain("Measured on 8-core x86-64 laptop · Linux 6.8 · Bare metal.");
@@ -385,7 +397,9 @@ describe("reading a card at a glance", () => {
     for (const id of ["geocoding-apis", "support-assistant-eval", "notes-apps-onboarding"]) {
       const benchmark = loadBenchmark(id);
 
-      expect(renderCard(benchmark, cardContentOf(benchmark), "light", context).textLines.join(" "), id).not.toContain("Measured on");
+      expect(renderCard(benchmark, cardContentOf(benchmark), ASTROLABE, "light", context).textLines.join(" "), id).not.toContain(
+        "Measured on",
+      );
     }
   });
 
@@ -394,7 +408,7 @@ describe("reading a card at a glance", () => {
 
     usability.results.comparisons!.find((comparison) => comparison.id === "time__tasks__notes_b")!.failure_warning = true;
 
-    const card = renderCard(usability, cardContentOf(usability), "light", context);
+    const card = renderCard(usability, cardContentOf(usability), ASTROLABE, "light", context);
 
     expect(card.textLines.join(" ")).toContain("The candidates did not fail equally often");
     expect(card.svg).toContain(`stroke="${ASTROLABE.colours.light.ink}" stroke-width="1.4" stroke-linejoin="round"`);
@@ -426,7 +440,13 @@ describe("exports", () => {
 
   it("renders the PNG at twice the card's size, with the same picture", () => {
     const speech = loadBenchmark("speech-to-text");
-    const svg = renderCard(speech, cardContentOf(speech, ["headline-clean", "headline-time", "headline-medium"]), "light", context).svg;
+    const svg = renderCard(
+      speech,
+      cardContentOf(speech, ["headline-clean", "headline-time", "headline-medium"]),
+      ASTROLABE,
+      "light",
+      context,
+    ).svg;
     const png = decodePng(pngOf(svg));
     const svgWidth = Number(/width="(\d+)"/.exec(svg)![1]);
     const svgHeight = Number(/height="(\d+)"/.exec(svg)![1]);

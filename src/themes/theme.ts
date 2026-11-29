@@ -170,6 +170,12 @@ export const cssFamilyOf = (font: ThemeFont) => (/\s/.test(font.family) ? `"${fo
 /** The family and its fallbacks, as the CSS property and the SVG attribute take them. */
 export const fontStackOf = (font: ThemeFont) => `${cssFamilyOf(font)}, ${font.fallback}`;
 
+/**
+ * The fewest colours for candidates a theme gives each mode. A chart of grouped bars holds this many
+ * candidates in every theme, so that a file valid with one theme is valid with all of them.
+ */
+export const SMALLEST_SERIES = 4;
+
 export const MARK_CONTRAST = 3;
 export const TEXT_CONTRAST = 4.5;
 

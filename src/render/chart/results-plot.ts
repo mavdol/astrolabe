@@ -1,12 +1,11 @@
 import type { Colours } from "../../themes/theme.js";
 import type { Decimals } from "../number-format.js";
-import { CAP_HEIGHT_RATIO, escapeXml, type SvgTextRenderer } from "../svg-text.js";
+import { escapeXml, type SvgTextRenderer } from "../svg-text.js";
 import {
   growsFrom,
   INTERVAL_STROKE,
   intervalAcross,
   linkedName,
-  PLOT_STYLE,
   round,
   UNDERLINE_OFFSET,
   widestOf,
@@ -90,7 +89,7 @@ function layoutOf(plot: ResultsPlot, text: SvgTextRenderer, width: number) {
       widestOf(
         text,
         bars.map((bar) => bar.name),
-        PLOT_STYLE.label,
+        text.styles.plot.label,
       ),
     );
 
@@ -112,20 +111,20 @@ function layoutOf(plot: ResultsPlot, text: SvgTextRenderer, width: number) {
       widestOf(
         text,
         plot.groups.map((group) => group.name ?? ""),
-        PLOT_STYLE.heading,
+        text.styles.plot.heading,
       ),
       widestOf(
         text,
         plot.groups.map((group) => group.scale?.label ?? ""),
-        PLOT_STYLE.tick,
+        text.styles.plot.tick,
       ),
     ),
   );
-  const nameLines = plot.groups.map((group) => (group.name ? text.wrap(group.name, PLOT_STYLE.heading, nameWidth) : []));
+  const nameLines = plot.groups.map((group) => (group.name ? text.wrap(group.name, text.styles.plot.heading, nameWidth) : []));
   const namesBeside =
     named &&
     nameLines.every((lines) => lines.length <= NAME_LINES_BESIDE) &&
-    plot.groups.every((group) => !group.scale || text.measure(group.scale.label, PLOT_STYLE.tick) <= nameWidth);
+    plot.groups.every((group) => !group.scale || text.measure(group.scale.label, text.styles.plot.tick) <= nameWidth);
   const sharesScale = plot.groups.every((group) => !group.scale);
   const fixedHeight =
     GROUP_GAP +
@@ -151,12 +150,12 @@ function valueColumnsOf(plot: ResultsPlot, text: SvgTextRenderer) {
     valueWidth: widestOf(
       text,
       bars.map((bar) => bar.valueText),
-      PLOT_STYLE.value,
+      text.styles.plot.value,
     ),
     noteWidth: widestOf(
       text,
       bars.map((bar) => bar.note ?? ""),
-      PLOT_STYLE.note,
+      text.styles.plot.note,
     ),
   };
 }
@@ -178,7 +177,7 @@ function drawResults(plot: ResultsPlot, text: SvgTextRenderer, colours: Colours,
   const sharedScale = linearScale([0, plot.top], [plotLeft, plotRight], targetTicks);
   const marks: string[] = [];
   const textLines: string[] = [];
-  const middleOf = (top: number, height: number, size: number) => top + height / 2 + (size * CAP_HEIGHT_RATIO) / 2;
+  const middleOf = (top: number, height: number, size: number) => top + height / 2 + text.capHeight(size) / 2;
   const spans: [number, number][] = [];
 
   // The key is a block like the parts': each candidate's stub of bar in the place its bar has on every part, so the
@@ -191,8 +190,8 @@ function drawResults(plot: ResultsPlot, text: SvgTextRenderer, colours: Colours,
       `<g data-candidate="${escapeXml(entry.candidate)}"><rect x="${round(plotLeft)}" y="${round(top + (keyPitch - swatchHeight) / 2)}" width="${KEY_SWATCH}" height="${round(swatchHeight)}" fill="${entry.colour}"/>${text.draw(
         entry.name,
         plotLeft + KEY_SWATCH + 8,
-        middleOf(top, keyPitch, PLOT_STYLE.label.size),
-        { ...PLOT_STYLE.label, fill: colours.ink },
+        middleOf(top, keyPitch, text.styles.plot.label.size),
+        { ...text.styles.plot.label, fill: colours.ink },
       )}</g>`,
     );
     textLines.push(entry.name);
@@ -219,18 +218,18 @@ function drawResults(plot: ResultsPlot, text: SvgTextRenderer, colours: Colours,
         : [
             text.fit(
               group.name,
-              PLOT_STYLE.heading,
-              width - (group.scale ? text.measure(group.scale.label, PLOT_STYLE.tick) + COLUMN_GAP : 0),
+              text.styles.plot.heading,
+              width - (group.scale ? text.measure(group.scale.label, text.styles.plot.tick) + COLUMN_GAP : 0),
             ),
           ];
-      const baseline = middleOf(cursorY, layout.namesBeside ? pitch : NAME_ABOVE_HEIGHT, PLOT_STYLE.heading.size);
+      const baseline = middleOf(cursorY, layout.namesBeside ? pitch : NAME_ABOVE_HEIGHT, text.styles.plot.heading.size);
       const baselineOf = (index: number) => baseline + index * NAME_LINE_HEIGHT;
 
       marks.push(
         linkedName(
-          lines.map((line, index) => text.draw(line, x, baselineOf(index), { ...PLOT_STYLE.heading, fill: colours.ink })).join(""),
+          lines.map((line, index) => text.draw(line, x, baselineOf(index), { ...text.styles.plot.heading, fill: colours.ink })).join(""),
           group.link,
-          lines.map((line, index) => ({ x, y: baselineOf(index) + UNDERLINE_OFFSET, width: text.measure(line, PLOT_STYLE.heading) })),
+          lines.map((line, index) => ({ x, y: baselineOf(index) + UNDERLINE_OFFSET, width: text.measure(line, text.styles.plot.heading) })),
           colours,
         ),
       );
@@ -238,8 +237,8 @@ function drawResults(plot: ResultsPlot, text: SvgTextRenderer, colours: Colours,
       if (group.scale)
         marks.push(
           layout.namesBeside
-            ? text.draw(group.scale.label, x, baselineOf(lines.length), { ...PLOT_STYLE.tick, fill: colours.secondary })
-            : text.draw(group.scale.label, plotRight, baseline, { ...PLOT_STYLE.tick, fill: colours.secondary, anchor: "end" }),
+            ? text.draw(group.scale.label, x, baselineOf(lines.length), { ...text.styles.plot.tick, fill: colours.secondary })
+            : text.draw(group.scale.label, plotRight, baseline, { ...text.styles.plot.tick, fill: colours.secondary, anchor: "end" }),
         );
 
       textLines.push(group.scale ? `${group.name}  ${group.scale.label}` : group.name);
@@ -283,15 +282,20 @@ function drawResults(plot: ResultsPlot, text: SvgTextRenderer, colours: Colours,
 
       if (layout.barNameWidth > 0)
         marks.push(
-          text.draw(text.fit(bar.name, PLOT_STYLE.label, layout.barNameWidth), x, middleOf(cursorY, pitch, PLOT_STYLE.label.size), {
-            ...PLOT_STYLE.label,
-            fill: colours.ink,
-          }),
+          text.draw(
+            text.fit(bar.name, text.styles.plot.label, layout.barNameWidth),
+            x,
+            middleOf(cursorY, pitch, text.styles.plot.label.size),
+            {
+              ...text.styles.plot.label,
+              fill: colours.ink,
+            },
+          ),
         );
 
       marks.push(
-        text.draw(bar.valueText, valueRight, middleOf(cursorY, pitch, PLOT_STYLE.value.size), {
-          ...PLOT_STYLE.value,
+        text.draw(bar.valueText, valueRight, middleOf(cursorY, pitch, text.styles.plot.value.size), {
+          ...text.styles.plot.value,
           fill: colours.ink,
           anchor: "end",
         }),
@@ -299,8 +303,8 @@ function drawResults(plot: ResultsPlot, text: SvgTextRenderer, colours: Colours,
 
       if (bar.note)
         marks.push(
-          text.draw(bar.note, x + width - layout.noteWidth, middleOf(cursorY, pitch, PLOT_STYLE.note.size), {
-            ...PLOT_STYLE.note,
+          text.draw(bar.note, x + width - layout.noteWidth, middleOf(cursorY, pitch, text.styles.plot.note.size), {
+            ...text.styles.plot.note,
             fill: bar.noteColour ?? colours.secondary,
           }),
         );
@@ -326,11 +330,14 @@ function drawResults(plot: ResultsPlot, text: SvgTextRenderer, colours: Colours,
 
     for (const tick of sharedScale.ticks) {
       const label = plot.tickText(tick, sharedScale.tickDecimals);
-      const labelWidth = text.measure(label, PLOT_STYLE.tick);
+      const labelWidth = text.measure(label, text.styles.plot.tick);
       const labelX = Math.min(Math.max(sharedScale.position(tick) - labelWidth / 2, plotLeft), x + width - labelWidth);
 
       marks.push(
-        text.draw(label, labelX, rowsBottom + 8 + PLOT_STYLE.tick.size * CAP_HEIGHT_RATIO, { ...PLOT_STYLE.tick, fill: colours.secondary }),
+        text.draw(label, labelX, rowsBottom + 8 + text.capHeight(text.styles.plot.tick.size), {
+          ...text.styles.plot.tick,
+          fill: colours.secondary,
+        }),
       );
     }
 

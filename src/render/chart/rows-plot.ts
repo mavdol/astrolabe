@@ -1,6 +1,6 @@
 import type { Colours, SeriesStyle } from "../../themes/theme.js";
 import type { Decimals } from "../number-format.js";
-import { CAP_HEIGHT_RATIO, type SvgTextRenderer } from "../svg-text.js";
+import type { SvgTextRenderer } from "../svg-text.js";
 import {
   growsFrom,
   INTERVAL_STROKE,
@@ -8,7 +8,6 @@ import {
   linkedName,
   marker,
   MARKER_RADIUS,
-  PLOT_STYLE,
   poppingMarker,
   round,
   widestOf,
@@ -139,7 +138,7 @@ function legendLayout(plot: RowsPlot, text: SvgTextRenderer, width: number): { e
   let [x, line] = [0, 0];
 
   for (const entry of plot.legend ?? []) {
-    const entryWidth = LEGEND_SWATCH + 6 + text.measure(entry.label, PLOT_STYLE.note);
+    const entryWidth = LEGEND_SWATCH + 6 + text.measure(entry.label, text.styles.plot.note);
 
     if (x > 0 && x + entryWidth > width) [x, line] = [0, line + 1];
 
@@ -160,19 +159,19 @@ function columnsOf(plot: RowsPlot, text: SvgTextRenderer, width: number) {
     widestOf(
       text,
       rows.map((row) => row.label),
-      PLOT_STYLE.label,
+      text.styles.plot.label,
     ),
     width * LARGEST_LABEL_SHARE,
   );
   const valueWidth = widestOf(
     text,
     rows.map((row) => row.valueText),
-    PLOT_STYLE.value,
+    text.styles.plot.value,
   );
   const noteWidth = widestOf(
     text,
     rows.map((row) => row.note ?? ""),
-    PLOT_STYLE.note,
+    text.styles.plot.note,
   );
   const plotWidthBeside = width - labelWidth - valueWidth - 2 * COLUMN_GAP - (noteWidth > 0 ? noteWidth + 8 : 0);
   const notesBelow = noteWidth > 0 && plotWidthBeside < width * SMALLEST_PLOT_SHARE;
@@ -184,7 +183,7 @@ function columnsOf(plot: RowsPlot, text: SvgTextRenderer, width: number) {
         ? row.note.split(", ").map((part, index, parts) => (index < parts.length - 1 ? `${part},` : part))
         : [row.note]
       : [];
-  const brokenNoteWidth = widestOf(text, rows.flatMap(noteLinesOf), PLOT_STYLE.note);
+  const brokenNoteWidth = widestOf(text, rows.flatMap(noteLinesOf), text.styles.plot.note);
 
   return {
     labelWidth,
@@ -218,7 +217,7 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
   const textLines: string[] = [];
   const rowsTop = area.y + legend.height + headingsHeight;
   const rowsBottom = rowsTop + rowUnitsOf(plot) * rowHeight;
-  const baselineIn = (top: number, height: number, size: number) => top + height / 2 + (size * CAP_HEIGHT_RATIO) / 2;
+  const baselineIn = (top: number, height: number, size: number) => top + height / 2 + text.capHeight(size) / 2;
   const rowSpans = rowSpansOf(plot, rowsTop, rowHeight);
   const verticalLines = (lineX: number) => rowSpans.map(([top, bottom]) => `M${round(lineX)} ${round(top)}V${round(bottom)}`).join("");
 
@@ -229,8 +228,8 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
       `<rect x="${round(x + entry.x)}" y="${round(top + (LEGEND_LINE_HEIGHT - LEGEND_SWATCH) / 2)}" width="${LEGEND_SWATCH}" height="${LEGEND_SWATCH}" fill="${entry.colour}"/>`,
     );
     marks.push(
-      text.draw(entry.label, x + entry.x + LEGEND_SWATCH + 6, baselineIn(top, LEGEND_LINE_HEIGHT, PLOT_STYLE.note.size), {
-        ...PLOT_STYLE.note,
+      text.draw(entry.label, x + entry.x + LEGEND_SWATCH + 6, baselineIn(top, LEGEND_LINE_HEIGHT, text.styles.plot.note.size), {
+        ...text.styles.plot.note,
         fill: colours.ink,
       }),
     );
@@ -240,21 +239,22 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
 
   if (plot.columnHeadings) {
     const headings = plot.columnHeadings;
-    const style = { ...PLOT_STYLE.caption, fill: colours.secondary };
-    const baseline = rowsTop - headingsHeight / 2 + (PLOT_STYLE.caption.size * CAP_HEIGHT_RATIO) / 2 - 2;
+    const style = { ...text.styles.plot.caption, fill: colours.secondary };
+    const baseline = rowsTop - headingsHeight / 2 + text.capHeight(text.styles.plot.caption.size) / 2 - 2;
     const figures = headings.figures.toUpperCase();
     const figuresRight = notesBelow ? x + width : x + width - (noteWidth > 0 ? noteWidth + 8 : 0);
     const markerSpace = headings.marksSeries ? 2 * MARKER_RADIUS + 6 : 0;
-    const marksRoom = figuresRight - text.measure(figures, PLOT_STYLE.caption) - COLUMN_GAP - plotLeft - markerSpace;
-    const marksHeading = text.fit(headings.marks.toUpperCase(), PLOT_STYLE.caption, marksRoom);
+    const marksRoom = figuresRight - text.measure(figures, text.styles.plot.caption) - COLUMN_GAP - plotLeft - markerSpace;
+    const marksHeading = text.fit(headings.marks.toUpperCase(), text.styles.plot.caption, marksRoom);
 
-    if (headings.names) marks.push(text.draw(text.fit(headings.names.toUpperCase(), PLOT_STYLE.caption, labelWidth), x, baseline, style));
+    if (headings.names)
+      marks.push(text.draw(text.fit(headings.names.toUpperCase(), text.styles.plot.caption, labelWidth), x, baseline, style));
 
     if (headings.marksSeries) {
       const { shape, colour } = headings.marksSeries;
 
       marks.push(
-        marker(shape, plotLeft + MARKER_RADIUS, baseline - (PLOT_STYLE.caption.size * CAP_HEIGHT_RATIO) / 2, colour, colours.background),
+        marker(shape, plotLeft + MARKER_RADIUS, baseline - text.capHeight(text.styles.plot.caption.size) / 2, colour, colours.background),
       );
     }
 
@@ -278,14 +278,17 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
     const isZeroReference = plot.zeroLine === true && tick === 0;
     const isAxisOrigin = startsAtZero && tick === 0;
     const label = plot.tickText(tick, scale.tickDecimals);
-    const labelWidthHere = text.measure(label, PLOT_STYLE.tick);
+    const labelWidthHere = text.measure(label, text.styles.plot.tick);
     const labelX = Math.min(Math.max(tickX - labelWidthHere / 2, x), x + width - labelWidthHere);
 
     marks.push(
       `<path d="${verticalLines(tickX)}" stroke="${isZeroReference || isAxisOrigin ? colours.ruleStrong : colours.rule}" stroke-width="1"/>`,
     );
     marks.push(
-      text.draw(label, labelX, rowsBottom + 8 + PLOT_STYLE.tick.size * CAP_HEIGHT_RATIO, { ...PLOT_STYLE.tick, fill: colours.secondary }),
+      text.draw(label, labelX, rowsBottom + 8 + text.capHeight(text.styles.plot.tick.size), {
+        ...text.styles.plot.tick,
+        fill: colours.secondary,
+      }),
     );
   }
 
@@ -301,24 +304,24 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
 
     if (group.heading) {
       const headingHeight = HEADING_ROWS * rowHeight;
-      const rangeWidth = ownScale ? text.measure(ownScale.label, PLOT_STYLE.tick) : 0;
+      const rangeWidth = ownScale ? text.measure(ownScale.label, text.styles.plot.tick) : 0;
 
-      const heading = text.fit(group.heading, PLOT_STYLE.heading, width - (rangeWidth > 0 ? rangeWidth + COLUMN_GAP : 0));
-      const headingBaseline = baselineIn(cursorY, headingHeight, PLOT_STYLE.heading.size);
+      const heading = text.fit(group.heading, text.styles.plot.heading, width - (rangeWidth > 0 ? rangeWidth + COLUMN_GAP : 0));
+      const headingBaseline = baselineIn(cursorY, headingHeight, text.styles.plot.heading.size);
 
       marks.push(
         linkedName(
-          text.draw(heading, x, headingBaseline, { ...PLOT_STYLE.heading, fill: colours.ink }),
+          text.draw(heading, x, headingBaseline, { ...text.styles.plot.heading, fill: colours.ink }),
           group.link,
-          { x, y: headingBaseline + UNDERLINE_OFFSET, width: text.measure(heading, PLOT_STYLE.heading) },
+          { x, y: headingBaseline + UNDERLINE_OFFSET, width: text.measure(heading, text.styles.plot.heading) },
           colours,
         ),
       );
 
       if (ownScale)
         marks.push(
-          text.draw(ownScale.label, plotRight, baselineIn(cursorY, headingHeight, PLOT_STYLE.tick.size), {
-            ...PLOT_STYLE.tick,
+          text.draw(ownScale.label, plotRight, baselineIn(cursorY, headingHeight, text.styles.plot.tick.size), {
+            ...text.styles.plot.tick,
             fill: colours.secondary,
             anchor: "end",
           }),
@@ -341,19 +344,19 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
       const centreY = cursorY + rowHeight / 2;
       const scale = groupScale;
       const valueX = scale.position(row.value);
-      const label = text.fit(row.label, PLOT_STYLE.label, labelWidth);
+      const label = text.fit(row.label, text.styles.plot.label, labelWidth);
       const interval = row.interval?.map(scale.position);
 
       if (row.key)
         marks.push(`<g data-key="${row.key}"${row.candidate ? ` data-candidate="${row.candidate}"` : ""} data-y="${round(centreY)}">`);
 
-      const labelBaseline = baselineIn(cursorY, rowHeight, PLOT_STYLE.label.size);
+      const labelBaseline = baselineIn(cursorY, rowHeight, text.styles.plot.label.size);
 
       marks.push(
         linkedName(
-          text.draw(label, x, labelBaseline, { ...PLOT_STYLE.label, fill: colours.ink }),
+          text.draw(label, x, labelBaseline, { ...text.styles.plot.label, fill: colours.ink }),
           row.labelLink,
-          { x, y: labelBaseline + UNDERLINE_OFFSET, width: text.measure(label, PLOT_STYLE.label) },
+          { x, y: labelBaseline + UNDERLINE_OFFSET, width: text.measure(label, text.styles.plot.label) },
           colours,
         ),
       );
@@ -434,11 +437,11 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
       const valueRight = notesBelow ? x + width : x + width - (noteWidth > 0 ? noteWidth + 8 : 0);
       const noteLines = noteLinesOf(row);
       const valueBaseline =
-        baselineIn(cursorY, rowHeight, PLOT_STYLE.value.size) - (notesBelow ? (noteLines.length * NOTE_BELOW_HEIGHT) / 2 : 0);
+        baselineIn(cursorY, rowHeight, text.styles.plot.value.size) - (notesBelow ? (noteLines.length * NOTE_BELOW_HEIGHT) / 2 : 0);
 
       marks.push(
         text.draw(row.valueText, valueRight, valueBaseline, {
-          ...PLOT_STYLE.value,
+          ...text.styles.plot.value,
           fill: colours.ink,
           anchor: "end",
         }),
@@ -448,7 +451,7 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
         noteLines.forEach((line, index) =>
           marks.push(
             text.draw(line, x + width, valueBaseline + (index + 1) * NOTE_BELOW_HEIGHT, {
-              ...PLOT_STYLE.note,
+              ...text.styles.plot.note,
               fill: row.noteColour ?? colours.secondary,
               anchor: "end",
             }),
@@ -456,8 +459,8 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
         );
       else if (row.note)
         marks.push(
-          text.draw(row.note, x + width - noteWidth, baselineIn(cursorY, rowHeight, PLOT_STYLE.note.size), {
-            ...PLOT_STYLE.note,
+          text.draw(row.note, x + width - noteWidth, baselineIn(cursorY, rowHeight, text.styles.plot.note.size), {
+            ...text.styles.plot.note,
             fill: row.noteColour ?? colours.secondary,
           }),
         );

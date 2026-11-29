@@ -2,7 +2,7 @@ import type { Value } from "../../schema/benchmark.js";
 import type { Colours, Mode } from "../../themes/theme.js";
 import { finestDecimals, lowerFirstLetterOfWord, valueDecimals } from "../describe.js";
 import { formatInterval, formatNumber } from "../number-format.js";
-import { CAP_HEIGHT_RATIO, type SvgTextRenderer } from "../svg-text.js";
+import type { SvgTextRenderer } from "../svg-text.js";
 import {
   candidateNameOf,
   comparisonsOn,
@@ -17,7 +17,7 @@ import {
   type ChartInputs,
 } from "./chart-content.js";
 import { candidateOrder, ChartError, metricOf, valueGroupsOf } from "./chart-data.js";
-import { linkedName, mixOf, PLOT_STYLE, round, taggedWith, UNDERLINE_OFFSET, widestOf, type DrawnPlot, type PlotArea } from "./plot.js";
+import { linkedName, mixOf, round, taggedWith, UNDERLINE_OFFSET, widestOf, type DrawnPlot, type PlotArea } from "./plot.js";
 
 interface ShadedCell {
   text: string;
@@ -60,13 +60,13 @@ function drawTable(table: ShadedTable, text: SvgTextRenderer, colours: Colours, 
   const marks: string[] = [];
   const textLines: string[] = [];
   const { x, width } = area;
-  const capHeight = (size: number) => size * CAP_HEIGHT_RATIO;
+  const capHeight = (size: number) => text.capHeight(size);
   const cells = table.rows.flatMap((row) => row.cells.filter((cell): cell is ShadedCell => !!cell));
   const labelWidth = Math.min(
     widestOf(
       text,
       table.rows.map((row) => row.label),
-      PLOT_STYLE.label,
+      text.styles.plot.label,
     ),
     width * LARGEST_LABEL_SHARE,
   );
@@ -75,12 +75,12 @@ function drawTable(table: ShadedTable, text: SvgTextRenderer, colours: Colours, 
     widestOf(
       text,
       cells.map((cell) => cell.text),
-      PLOT_STYLE.value,
+      text.styles.plot.value,
     ),
     widestOf(
       text,
       cells.map((cell) => cell.intervalText ?? ""),
-      PLOT_STYLE.note,
+      text.styles.plot.note,
     ),
   );
 
@@ -94,11 +94,11 @@ function drawTable(table: ShadedTable, text: SvgTextRenderer, colours: Colours, 
   const rowHeight = (area.y + area.height - rowsTop) / table.rows.length;
   const columnLeft = (index: number) => x + labelWidth + CELL_PADDING + index * columnWidth;
   const legendBaseline = area.y + LEGEND_HEIGHT / 2 + capHeight(12) / 2;
-  const noteStyle = { ...PLOT_STYLE.note, fill: colours.secondary };
+  const noteStyle = { ...text.styles.plot.note, fill: colours.secondary };
   let legendX = x;
 
   marks.push(text.draw(table.worstText, legendX, legendBaseline, noteStyle));
-  legendX += text.measure(table.worstText, PLOT_STYLE.note) + 6;
+  legendX += text.measure(table.worstText, text.styles.plot.note) + 6;
 
   for (let step = 0; step < RAMP_STEPS; step++) {
     marks.push(
@@ -111,11 +111,11 @@ function drawTable(table: ShadedTable, text: SvgTextRenderer, colours: Colours, 
   textLines.push(`${table.worstText} … ${table.bestText} · darker is better`);
 
   table.columns.forEach((column, index) => {
-    const fitted = text.fit(column, PLOT_STYLE.heading, columnWidth - 2 * CELL_PADDING);
+    const fitted = text.fit(column, text.styles.plot.heading, columnWidth - 2 * CELL_PADDING);
 
     marks.push(
       text.draw(fitted, columnLeft(index + 1) - CELL_PADDING, area.y + LEGEND_HEIGHT + HEADER_HEIGHT / 2 + capHeight(13) / 2, {
-        ...PLOT_STYLE.heading,
+        ...text.styles.plot.heading,
         fill: colours.ink,
         anchor: "end",
       }),
@@ -128,14 +128,14 @@ function drawTable(table: ShadedTable, text: SvgTextRenderer, colours: Colours, 
   table.rows.forEach((row, rowIndex) => {
     const top = rowsTop + rowIndex * rowHeight;
 
-    const label = text.fit(row.label, PLOT_STYLE.label, labelWidth);
+    const label = text.fit(row.label, text.styles.plot.label, labelWidth);
     const labelBaseline = top + rowHeight / 2 + capHeight(13) / 2;
 
     marks.push(
       linkedName(
-        text.draw(label, x, labelBaseline, { ...PLOT_STYLE.label, fill: colours.ink }),
+        text.draw(label, x, labelBaseline, { ...text.styles.plot.label, fill: colours.ink }),
         row.link,
-        { x, y: labelBaseline + UNDERLINE_OFFSET, width: text.measure(label, PLOT_STYLE.label) },
+        { x, y: labelBaseline + UNDERLINE_OFFSET, width: text.measure(label, text.styles.plot.label) },
         colours,
       ),
     );
@@ -145,7 +145,11 @@ function drawTable(table: ShadedTable, text: SvgTextRenderer, colours: Colours, 
 
       if (!cell) {
         marks.push(
-          text.draw("—", right, top + rowHeight / 2 + capHeight(13) / 2, { ...PLOT_STYLE.value, fill: colours.secondary, anchor: "end" }),
+          text.draw("—", right, top + rowHeight / 2 + capHeight(13) / 2, {
+            ...text.styles.plot.value,
+            fill: colours.secondary,
+            anchor: "end",
+          }),
         );
 
         return;
@@ -161,13 +165,13 @@ function drawTable(table: ShadedTable, text: SvgTextRenderer, colours: Colours, 
 
       const valueBaseline = cell.intervalText ? top + rowHeight * 0.44 + capHeight(13) / 2 : top + rowHeight / 2 + capHeight(13) / 2;
 
-      marks.push(tag(text.draw(cell.text, right, valueBaseline, { ...PLOT_STYLE.value, fill: colours.ink, anchor: "end" })));
+      marks.push(tag(text.draw(cell.text, right, valueBaseline, { ...text.styles.plot.value, fill: colours.ink, anchor: "end" })));
 
       if (cell.intervalText)
         marks.push(
           tag(
             text.draw(cell.intervalText, right, top + rowHeight * 0.76 + capHeight(12) / 2, {
-              ...PLOT_STYLE.note,
+              ...text.styles.plot.note,
               tabular: true,
               fill: colours.ink,
               anchor: "end",

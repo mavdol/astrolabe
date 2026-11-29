@@ -1,30 +1,14 @@
-import { ASTROLABE } from "../themes/astrolabe.js";
-import { fontStackOf, type Glyph, type GlyphData, type TextStyle } from "../themes/theme.js";
+import { fontStackOf, type Glyph, type GlyphData, type TextStyle, type Theme } from "../themes/theme.js";
 
 /** Text made safe inside an SVG attribute or element. */
 export const escapeXml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
-const FONTS = ASTROLABE.fonts;
-
-export const CAP_HEIGHT_RATIO = FONTS.text.glyphs.cap_height / FONTS.text.glyphs.units_per_em;
 
 const MISSING_CHARACTER = "?";
 const ELLIPSIS = "…";
 /** The width in px of the background drawn around text that sits over lines, so that no line strikes it through. */
 const HALO_WIDTH = 3;
 
-const faceOf = (style: TextStyle): GlyphData => (style.mono ? FONTS.mono.glyphs : FONTS.text.glyphs);
-
 const weightsIn = (glyphs: GlyphData) => Object.keys(glyphs.weights).map(Number);
-const TEXT_WEIGHTS = weightsIn(FONTS.text.glyphs);
-const MONO_WEIGHTS = weightsIn(FONTS.mono.glyphs);
-
-/** The weight drawn: the one asked for, or the heaviest lighter one the face has. */
-function weightOf(style: TextStyle): number {
-  const weights = style.mono ? MONO_WEIGHTS : TEXT_WEIGHTS;
-
-  return Math.max(...weights.filter((weight) => weight <= style.weight), Math.min(...weights));
-}
 
 /**
  * Draws text as paths with the theme's faces, so a standalone SVG looks the
@@ -35,14 +19,39 @@ export class SvgTextRenderer {
   private readonly missingCharacters = new Set<string>();
   /** Real text, for an SVG inside a page that loads the same font: lighter, selectable, read by search engines. */
   private readonly realText: boolean;
+  private readonly fonts: Theme["fonts"];
+  private readonly weights: { text: number[]; mono: number[] };
+  private readonly capHeightRatio: number;
+  /** The theme's text styles, for the plots, the chart images and the card. */
+  readonly styles: Theme["text"];
 
-  constructor(options: { realText?: boolean } = {}) {
+  constructor(theme: Theme, options: { realText?: boolean } = {}) {
     this.realText = options.realText === true;
+    this.fonts = theme.fonts;
+    this.styles = theme.text;
+    this.weights = { text: weightsIn(theme.fonts.text.glyphs), mono: weightsIn(theme.fonts.mono.glyphs) };
+    this.capHeightRatio = theme.fonts.text.glyphs.cap_height / theme.fonts.text.glyphs.units_per_em;
+  }
+
+  /** The height of a capital letter of the text face at this size, to centre a line on a mark. */
+  capHeight(size: number): number {
+    return size * this.capHeightRatio;
+  }
+
+  private faceOf(style: TextStyle): GlyphData {
+    return style.mono ? this.fonts.mono.glyphs : this.fonts.text.glyphs;
+  }
+
+  /** The weight drawn: the one asked for, or the heaviest lighter one the face has. */
+  private weightOf(style: TextStyle): number {
+    const weights = style.mono ? this.weights.mono : this.weights.text;
+
+    return Math.max(...weights.filter((weight) => weight <= style.weight), Math.min(...weights));
   }
 
   private glyphFor(character: string, style: TextStyle): { key: string; glyph: Glyph } {
-    const weight = weightOf(style);
-    const weightData = faceOf(style).weights[String(weight)];
+    const weight = this.weightOf(style);
+    const weightData = this.faceOf(style).weights[String(weight)];
     const face = style.mono ? "m" : "";
     const tabularGlyph = style.tabular ? weightData.tabular[character] : undefined;
 
@@ -58,12 +67,12 @@ export class SvgTextRenderer {
   }
 
   private kerningBetween(left: string, right: string, style: TextStyle): number {
-    return faceOf(style).weights[String(weightOf(style))].kerning[left + right] ?? 0;
+    return this.faceOf(style).weights[String(this.weightOf(style))].kerning[left + right] ?? 0;
   }
 
   measure(text: string, style: TextStyle): number {
     const characters = [...text];
-    const face = faceOf(style);
+    const face = this.faceOf(style);
     let widthInFontUnits = 0;
 
     const trackingInFontUnits = (style.tracking ?? 0) * face.units_per_em;
@@ -142,13 +151,13 @@ export class SvgTextRenderer {
   draw(text: string, x: number, y: number, style: TextStyle & { fill: string; anchor?: "start" | "end"; halo?: string }): string {
     if (this.realText) return this.textElement(text, x, y, style);
 
-    const scale = style.size / faceOf(style).units_per_em;
+    const scale = style.size / this.faceOf(style).units_per_em;
     const characters = [...text];
     let penInFontUnits = 0;
     const placements: string[] = [];
     const startX = style.anchor === "end" ? x - this.measure(text, style) : x;
 
-    const trackingInFontUnits = (style.tracking ?? 0) * faceOf(style).units_per_em;
+    const trackingInFontUnits = (style.tracking ?? 0) * this.faceOf(style).units_per_em;
 
     characters.forEach((character, index) => {
       if (index > 0)
@@ -186,7 +195,7 @@ export class SvgTextRenderer {
     const attributes = [
       `x="${round(x)}"`,
       `y="${round(y)}"`,
-      style.mono ? `font-family='${fontStackOf(FONTS.mono)}'` : "",
+      style.mono ? `font-family='${fontStackOf(this.fonts.mono)}'` : "",
       `font-size="${style.size}"`,
       `font-weight="${style.weight}"`,
       `fill="${style.fill}"`,

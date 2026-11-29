@@ -13,8 +13,7 @@ import {
   type BuildContext,
   type Lookup,
 } from "./describe.js";
-import { ASTROLABE } from "../themes/astrolabe.js";
-import { seriesStylesOf, type Colours, type LinedTextStyle, type Mode, type TextStyle } from "../themes/theme.js";
+import { seriesStylesOf, type Colours, type LinedTextStyle, type Mode, type TextStyle, type Theme } from "../themes/theme.js";
 import { formatNumber } from "./number-format.js";
 import {
   comparisonsOfChart,
@@ -37,7 +36,7 @@ import {
   type SummaryDrawing,
   type VerdictBar,
 } from "./summary.js";
-import { CAP_HEIGHT_RATIO, escapeXml, SvgTextRenderer } from "./svg-text.js";
+import { escapeXml, SvgTextRenderer } from "./svg-text.js";
 
 export type CardMode = Mode;
 
@@ -75,8 +74,6 @@ const HALO_RADIUS = 10;
 const HALO_OPACITY = 0.16;
 
 export const MAX_HEADLINES = 3;
-
-const STYLE = ASTROLABE.text.card;
 
 export interface CardHeadline {
   comparison: Comparison;
@@ -456,7 +453,7 @@ const chipColourOf = (comparison: Comparison, colours: Colours) =>
   comparison.verdict === "better" ? colours.good : comparison.verdict === "worse" ? colours.bad : colours.secondary;
 
 const chipWidthOf = (text: SvgTextRenderer, verdict: string) =>
-  CHIP_PADDING + CHIP_DOT_SIZE + CHIP_GAP + text.measure(verdict, STYLE.chip) + CHIP_PADDING;
+  CHIP_PADDING + CHIP_DOT_SIZE + CHIP_GAP + text.measure(verdict, text.styles.card.chip) + CHIP_PADDING;
 
 /** The verdict as on the site: its word after a dot, in a hairline frame, all in the verdict's colour. */
 function verdictChip(text: SvgTextRenderer, verdict: string, x: number, top: number, colour: string, colours: Colours): string {
@@ -468,8 +465,8 @@ function verdictChip(text: SvgTextRenderer, verdict: string, x: number, top: num
   return [
     `<rect x="${round(x + 0.5)}" y="${round(top + 0.5)}" width="${round(width - 1)}" height="${CHIP_HEIGHT - 1}" rx="6" fill="none" ${stroke}/>`,
     `<circle cx="${round(x + CHIP_PADDING + CHIP_DOT_SIZE / 2)}" cy="${round(centreY)}" r="${CHIP_DOT_SIZE / 2}" fill="${colour}"/>`,
-    text.draw(verdict, x + CHIP_PADDING + CHIP_DOT_SIZE + CHIP_GAP, centreY + (STYLE.chip.size * CAP_HEIGHT_RATIO) / 2, {
-      ...STYLE.chip,
+    text.draw(verdict, x + CHIP_PADDING + CHIP_DOT_SIZE + CHIP_GAP, centreY + text.capHeight(text.styles.card.chip.size) / 2, {
+      ...text.styles.card.chip,
       fill: colour,
     }),
   ].join("");
@@ -506,7 +503,7 @@ const NAME_ABOVE_HEIGHT = 18;
 const GAP_UNDER_BAR = 8;
 
 const namesFitBeside = (text: SvgTextRenderer, names: string[], width: number) =>
-  Math.max(...names.map((name) => text.measure(name, STYLE.name))) + 12 <= width * NAMES_BESIDE_SHARE;
+  Math.max(...names.map((name) => text.measure(name, text.styles.card.name))) + 12 <= width * NAMES_BESIDE_SHARE;
 
 const valuesHeight = (rows: number, beside: boolean) =>
   beside ? (rows - 1) * BAR_ROW + BAR_HEIGHT + 2 : rows * (NAME_ABOVE_HEIGHT + BAR_HEIGHT) + (rows - 1) * GAP_UNDER_BAR + 2;
@@ -527,8 +524,8 @@ function valuesFromZero(
     rows.map((row) => row.name),
     width,
   );
-  const nameWidth = beside ? Math.max(...rows.map((row) => text.measure(row.name, STYLE.name))) + 12 : 0;
-  const valueWidth = Math.max(...shown.map((label) => text.measure(label, STYLE.scale))) + 8;
+  const nameWidth = beside ? Math.max(...rows.map((row) => text.measure(row.name, text.styles.card.name))) + 12 : 0;
+  const valueWidth = Math.max(...shown.map((label) => text.measure(label, text.styles.card.scale))) + 8;
   const barRoom = width - nameWidth - valueWidth;
   const largest = Math.max(...rows.map((row) => row.value.value));
   const zero = x + nameWidth;
@@ -541,18 +538,18 @@ function valuesFromZero(
     const top = barTopOf(index) - 1;
     const centreY = top + 1 + BAR_HEIGHT / 2;
     const barWidth = largest > 0 ? (row.value.value / largest) * barRoom : 0;
-    const name = beside ? row.name : text.fit(row.name, STYLE.name, width);
+    const name = beside ? row.name : text.fit(row.name, text.styles.card.name, width);
     const nameBaseline = beside
-      ? centreY + (STYLE.name.size * CAP_HEIGHT_RATIO) / 2
-      : barTopOf(index) - NAME_ABOVE_HEIGHT + STYLE.name.size * CAP_HEIGHT_RATIO + 1;
+      ? centreY + text.capHeight(text.styles.card.name.size) / 2
+      : barTopOf(index) - NAME_ABOVE_HEIGHT + text.capHeight(text.styles.card.name.size) + 1;
 
-    marks.push(text.draw(name, x, nameBaseline, { ...STYLE.name, fill: colours.ink }));
+    marks.push(text.draw(name, x, nameBaseline, { ...text.styles.card.name, fill: colours.ink }));
     marks.push(
       `<rect x="${round(zero)}" y="${top + 1}" width="${round(Math.max(barWidth, 1))}" height="${BAR_HEIGHT}" rx="2" fill="${row.colour}"/>`,
     );
     marks.push(
-      text.draw(shown[index], zero + barWidth + 8, centreY + (STYLE.scale.size * CAP_HEIGHT_RATIO) / 2, {
-        ...STYLE.scale,
+      text.draw(shown[index], zero + barWidth + 8, centreY + text.capHeight(text.styles.card.scale.size) / 2, {
+        ...text.styles.card.scale,
         fill: colours.secondary,
       }),
     );
@@ -682,25 +679,25 @@ type EyebrowGroup = { text: string; fill: string }[];
  * The README card, in the site's style: the benchmark and what it compares, the question, then one cell per
  * headline with its figure and verdict, its drawing, its claim and its details, then how to read it and the provenance.
  */
-export function renderCard(benchmark: Benchmark, content: CardContent, mode: CardMode, context: BuildContext): RenderedCard {
+export function renderCard(benchmark: Benchmark, content: CardContent, theme: Theme, mode: CardMode, context: BuildContext): RenderedCard {
   const results = benchmark.results;
 
   if (!results.computed) throw new Error("the results have not been computed: run astrolabe compute first");
 
   const lookup = lookupOf(results);
-  const colours = ASTROLABE.colours[mode];
+  const colours = theme.colours[mode];
   const series = seriesStylesOf(
     results.candidates.map((candidate) => candidate.id),
     benchmark.style,
     colours,
   );
-  const text = new SvgTextRenderer();
+  const text = new SvgTextRenderer(theme);
   const marks: string[] = [];
   const textLines: string[] = [];
   const innerWidth = WIDTH - 2 * PADDING;
   let cursorY = PADDING;
 
-  const baselineOf = (top: number, style: { size: number }) => top + style.size * CAP_HEIGHT_RATIO;
+  const baselineOf = (top: number, style: { size: number }) => top + text.capHeight(style.size);
   const drawLines = (lines: string[], style: LinedTextStyle, fill: string, x: number, startY: number): number => {
     let y = startY;
 
@@ -712,7 +709,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
 
     return y;
   };
-  const centreOfLine = (top: number, style: { size: number }) => baselineOf(top, style) - (style.size * CAP_HEIGHT_RATIO) / 2;
+  const centreOfLine = (top: number, style: { size: number }) => baselineOf(top, style) - text.capHeight(style.size) / 2;
 
   const countsWhoIsBest = content.charts?.some((chart) => chart.count === "best") ?? false;
   const compared = countsWhoIsBest ? `${results.candidates.length} candidates` : comparedOf(lookup, content);
@@ -724,7 +721,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
     [{ text: compared.toUpperCase(), fill: colours.secondary }],
   ];
   const eyebrowStart = PADDING + TICK_MARK_WIDTH;
-  const groupWidth = (group: EyebrowGroup) => group.reduce((width, piece) => width + text.measure(piece.text, STYLE.eyebrow), 0);
+  const groupWidth = (group: EyebrowGroup) => group.reduce((width, piece) => width + text.measure(piece.text, text.styles.card.eyebrow), 0);
   const eyebrowLines: EyebrowGroup[][] = [];
 
   for (const group of eyebrowGroups) {
@@ -735,7 +732,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
     else eyebrowLines.push([group]);
   }
 
-  marks.push(tickMark(PADDING, centreOfLine(cursorY, STYLE.eyebrow), colours));
+  marks.push(tickMark(PADDING, centreOfLine(cursorY, text.styles.card.eyebrow), colours));
 
   for (const line of eyebrowLines) {
     let x = eyebrowStart;
@@ -743,21 +740,29 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
     line.forEach((group, index) => {
       if (index > 0) {
         marks.push(
-          `<circle cx="${round(x + EYEBROW_GAP / 2)}" cy="${round(centreOfLine(cursorY, STYLE.eyebrow))}" r="1" fill="${colours.quiet}"/>`,
+          `<circle cx="${round(x + EYEBROW_GAP / 2)}" cy="${round(centreOfLine(cursorY, text.styles.card.eyebrow))}" r="1" fill="${colours.quiet}"/>`,
         );
         x += EYEBROW_GAP;
       }
 
       for (const piece of group) {
-        marks.push(text.draw(piece.text, x, baselineOf(cursorY, STYLE.eyebrow), { ...STYLE.eyebrow, fill: piece.fill }));
-        x += text.measure(piece.text, STYLE.eyebrow);
+        marks.push(
+          text.draw(piece.text, x, baselineOf(cursorY, text.styles.card.eyebrow), { ...text.styles.card.eyebrow, fill: piece.fill }),
+        );
+        x += text.measure(piece.text, text.styles.card.eyebrow);
       }
     });
     textLines.push(line.map((group) => group.map((piece) => piece.text).join("")).join(" · "));
-    cursorY += STYLE.eyebrow.lineHeight;
+    cursorY += text.styles.card.eyebrow.lineHeight;
   }
 
-  cursorY = drawLines(text.wrap(results.benchmark.goal, STYLE.title, innerWidth), STYLE.title, colours.ink, PADDING, cursorY + 16);
+  cursorY = drawLines(
+    text.wrap(results.benchmark.goal, text.styles.card.title, innerWidth),
+    text.styles.card.title,
+    colours.ink,
+    PADDING,
+    cursorY + 16,
+  );
 
   cursorY += 30;
 
@@ -797,7 +802,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
         ...detail,
         lines: text.wrap(
           detail.text,
-          detail.isWarning ? STYLE.warning : STYLE.detail,
+          detail.isWarning ? text.styles.card.warning : text.styles.card.detail,
           detail.isWarning ? columnWidth - WARNING_ICON_SIZE - 6 : columnWidth,
         ),
       }));
@@ -805,7 +810,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
       return {
         comparison,
         metric,
-        labelLines: text.wrapParts(labelParts, STYLE.label, columnWidth),
+        labelLines: text.wrapParts(labelParts, text.styles.card.label, columnWidth),
         effectNumber,
         unit: unit.trim(),
         verdict,
@@ -821,32 +826,35 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
             )
           : STRIP_HEIGHT + STRIP_SCALE_ROW,
         titleLines:
-          resolvedTitle && addsInformation(resolvedTitle, lookup, comparison) ? text.wrap(resolvedTitle, STYLE.heading, columnWidth) : [],
+          resolvedTitle && addsInformation(resolvedTitle, lookup, comparison)
+            ? text.wrap(resolvedTitle, text.styles.card.heading, columnWidth)
+            : [],
         details,
       };
     });
     const rowHeight = (linesOf: (column: (typeof columns)[number]) => string[], lineHeight: number) =>
       Math.max(0, ...columns.map((column) => linesOf(column).length)) * lineHeight;
     const figureWidthOf = (column: (typeof columns)[number], style: TextStyle) =>
-      text.measure(column.effectNumber, style) + unitGapOf(column.unit) + text.measure(column.unit, STYLE.effectUnit);
+      text.measure(column.effectNumber, style) + unitGapOf(column.unit) + text.measure(column.unit, text.styles.card.effectUnit);
     const effectSizeThatFits =
-      EFFECT_SIZES.find((size) => columns.every((column) => figureWidthOf(column, { ...STYLE.effect, size }) <= columnWidth)) ??
+      EFFECT_SIZES.find((size) => columns.every((column) => figureWidthOf(column, { ...text.styles.card.effect, size }) <= columnWidth)) ??
       EFFECT_SIZES[EFFECT_SIZES.length - 1];
     // One size for every figure of the card, so none looks larger than the others.
-    const effectStyle = { ...STYLE.effect, size: effectSizeThatFits, lineHeight: effectSizeThatFits };
+    const effectStyle = { ...text.styles.card.effect, size: effectSizeThatFits, lineHeight: effectSizeThatFits };
     const chipsBesideFigures = columns.every(
       (column) => figureWidthOf(column, effectStyle) + 16 + chipWidthOf(text, column.verdict) <= columnWidth,
     );
     const columnsTop = headerRuleY + 28;
-    const effectTop = columnsTop + rowHeight((column) => column.labelLines, STYLE.label.lineHeight) + 24;
+    const effectTop = columnsTop + rowHeight((column) => column.labelLines, text.styles.card.label.lineHeight) + 24;
     const chipTop = chipsBesideFigures
-      ? effectTop + (effectStyle.size * CAP_HEIGHT_RATIO - CHIP_HEIGHT) / 2
+      ? effectTop + (text.capHeight(effectStyle.size) - CHIP_HEIGHT) / 2
       : effectTop + effectStyle.lineHeight;
     const drawingTop = chipsBesideFigures ? effectTop + effectStyle.lineHeight + 12 : chipTop + CHIP_HEIGHT + 22;
     const titleTop = drawingTop + Math.max(...columns.map((column) => column.drawingHeight)) + 22;
-    const titleRowHeight = rowHeight((column) => column.titleLines, STYLE.heading.lineHeight);
+    const titleRowHeight = rowHeight((column) => column.titleLines, text.styles.card.heading.lineHeight);
     const detailsTop = titleTop + titleRowHeight + (titleRowHeight > 0 ? 10 : 0);
-    const columnsBottom = detailsTop + rowHeight((column) => column.details.flatMap((detail) => detail.lines), STYLE.detail.lineHeight);
+    const columnsBottom =
+      detailsTop + rowHeight((column) => column.details.flatMap((detail) => detail.lines), text.styles.card.detail.lineHeight);
 
     columns.forEach((column, index) => {
       const { comparison, metric, labelLines, effectNumber, unit, verdict, fromZero, titleLines, details } = column;
@@ -854,11 +862,11 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
       const effectBaseline = baselineOf(effectTop, effectStyle);
       const verdictColour = verdictColourOf(comparison, colours);
 
-      drawLines(labelLines, STYLE.label, colours.secondary, x, columnsTop);
+      drawLines(labelLines, text.styles.card.label, colours.secondary, x, columnsTop);
       marks.push(text.draw(effectNumber, x, effectBaseline, { ...effectStyle, fill: verdictColour }));
       marks.push(
         text.draw(unit, x + text.measure(effectNumber, effectStyle) + unitGapOf(unit), effectBaseline, {
-          ...STYLE.effectUnit,
+          ...text.styles.card.effectUnit,
           fill: colours.secondary,
         }),
       );
@@ -894,14 +902,14 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
         textLines.push(...drawn.textLines);
       } else {
         const strip = effectStrip(metric, comparison, x, drawingTop, columnWidth, colours, chipColourOf(comparison, colours));
-        const scaleBaseline = drawingTop + STRIP_HEIGHT + 8 + STYLE.scale.size * CAP_HEIGHT_RATIO;
+        const scaleBaseline = drawingTop + STRIP_HEIGHT + 8 + text.capHeight(text.styles.card.scale.size);
         const occupied: [number, number][] = [];
         const drawnScaleLabels: { text: string; start: number }[] = [];
 
         marks.push(strip.marks);
 
         for (const label of strip.scaleLabels) {
-          const labelWidth = text.measure(label.text, STYLE.scale);
+          const labelWidth = text.measure(label.text, text.styles.card.scale);
           const start = Math.min(Math.max(label.centreX - labelWidth / 2, x), x + columnWidth - labelWidth);
           const end = start + labelWidth;
 
@@ -909,7 +917,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
 
           occupied.push([start, end]);
           drawnScaleLabels.push({ text: label.text, start });
-          marks.push(text.draw(label.text, start, scaleBaseline, { ...STYLE.scale, fill: colours.secondary }));
+          marks.push(text.draw(label.text, start, scaleBaseline, { ...text.styles.card.scale, fill: colours.secondary }));
         }
 
         textLines.push(
@@ -920,16 +928,16 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
         );
       }
 
-      drawLines(titleLines, STYLE.heading, colours.ink, x, titleTop);
+      drawLines(titleLines, text.styles.card.heading, colours.ink, x, titleTop);
 
       let detailY = detailsTop;
 
       for (const detail of details) {
         if (detail.isWarning) {
           marks.push(warningIcon(x, detailY + 3, colours.ink));
-          detailY = drawLines(detail.lines, STYLE.warning, colours.ink, x + WARNING_ICON_SIZE + 6, detailY);
+          detailY = drawLines(detail.lines, text.styles.card.warning, colours.ink, x + WARNING_ICON_SIZE + 6, detailY);
         } else {
-          detailY = drawLines(detail.lines, STYLE.detail, colours.secondary, x, detailY);
+          detailY = drawLines(detail.lines, text.styles.card.detail, colours.secondary, x, detailY);
         }
       }
     });
@@ -983,15 +991,15 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
 
       const [holderX, holderWidth] =
         bar.side === "unclear" ? [left + 1, inner] : countInFirm ? [firmX, firmWidth] : [likelyX, inner - firmWidth];
-      const countWidth = text.measure(String(bar.count), STYLE.counts);
+      const countWidth = text.measure(String(bar.count), text.styles.card.counts);
 
       marks.push(
         text.draw(
           String(bar.count),
           holderX + (holderWidth - countWidth) / 2,
-          top + height / 2 + (STYLE.counts.size * CAP_HEIGHT_RATIO) / 2,
+          top + height / 2 + text.capHeight(text.styles.card.counts.size) / 2,
           {
-            ...STYLE.counts,
+            ...text.styles.card.counts,
             fill: countInFirm && bar.side !== "unclear" ? colours.background : colours.ink,
           },
         ),
@@ -1005,7 +1013,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
       let lineWidth = 0;
 
       for (const item of legend) {
-        const width = LEGEND_SWATCH + 6 + text.measure(item.words, STYLE.detail);
+        const width = LEGEND_SWATCH + 6 + text.measure(item.words, text.styles.card.detail);
 
         if (lineWidth > 0 && lineWidth + LEGEND_GAP + width > columnWidth) {
           legendLines.push([]);
@@ -1021,7 +1029,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
         metric,
         labelLines: text.wrapParts(
           [metric.label, ...(sharedDirection || chart.count === "best" ? [] : [directionWords(metric)])].map((part) => part.toUpperCase()),
-          STYLE.label,
+          text.styles.card.label,
           columnWidth,
         ),
         legendLines: legendLines.filter((line) => line.length > 0),
@@ -1033,7 +1041,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
                   chart.summaries.length > 1
                     ? `${nameOf(summary)}: ${lowerFirstLetterOfWord(effectRangeOf(lookup, summary))}`
                     : effectRangeOf(lookup, summary),
-                  STYLE.detail,
+                  text.styles.card.detail,
                   columnWidth,
                 ),
               ),
@@ -1047,24 +1055,26 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
       const layout = barLayoutOf(cell.metric, cell.chart);
       const scale = columnWidth / layout.span;
       const fits = (bar: VerdictBar) =>
-        Math.max(bar.count - bar.likely, bar.likely) * scale >= text.measure(String(bar.count), STYLE.counts) + 8;
+        Math.max(bar.count - bar.likely, bar.likely) * scale >= text.measure(String(bar.count), text.styles.card.counts) + 8;
       let rowTop = top;
       const barTops: number[] = [];
       const firstMark = marks.length;
 
       for (const { summary, segments } of layout.bars) {
-        const barTop = rowTop + STYLE.name.lineHeight + 6;
+        const barTop = rowTop + text.styles.card.name.lineHeight + 6;
         const under = segments.filter(({ bar }) => !fits(bar)).map(({ bar }) => `${bar.count} ${bar.words}`);
 
         barTops.push(barTop);
 
         if (draw) {
-          marks.push(text.draw(nameOf(summary), x, baselineOf(rowTop + 2, STYLE.name), { ...STYLE.name, fill: colours.ink }));
+          marks.push(
+            text.draw(nameOf(summary), x, baselineOf(rowTop + 2, text.styles.card.name), { ...text.styles.card.name, fill: colours.ink }),
+          );
 
           for (const { bar, start, likelyFirst } of segments)
             drawSegment(bar, x + start * scale, bar.count * scale, barTop, STACK_HEIGHT, likelyFirst, fits(bar));
 
-          if (under.length > 0) drawLines([under.join(" · ")], STYLE.detail, colours.secondary, x, barTop + STACK_HEIGHT + 4);
+          if (under.length > 0) drawLines([under.join(" · ")], text.styles.card.detail, colours.secondary, x, barTop + STACK_HEIGHT + 4);
 
           textLines.push(
             `${nameOf(summary)}  ${barsOf(cell.metric, summary)
@@ -1073,7 +1083,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
           );
         }
 
-        rowTop = barTop + STACK_HEIGHT + (under.length > 0 ? STYLE.detail.lineHeight + 2 : 0) + STACK_GAP;
+        rowTop = barTop + STACK_HEIGHT + (under.length > 0 ? text.styles.card.detail.lineHeight + 2 : 0) + STACK_GAP;
       }
 
       if (draw && layout.zero !== undefined && barTops.length > 0) {
@@ -1093,9 +1103,11 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
     /** One group per result under its heading, a bar per candidate from zero with its count after it. Returns the height drawn. */
     const drawCountGroups = (cell: Cell, x: number, top: number, draw: boolean) => {
       const groups = countGroupsOf(cell.metric, cell.chart);
-      const nameWidth = Math.max(...cell.chart.summaries.map((summary) => text.measure(nameOf(summary), STYLE.name))) + 12;
+      const nameWidth = Math.max(...cell.chart.summaries.map((summary) => text.measure(nameOf(summary), text.styles.card.name))) + 12;
       const countRoom = Math.max(
-        ...groups.flatMap((group) => group.bars.map(({ bar }) => text.measure(`${bar.count}${likelyPartOf(bar)}`, STYLE.counts))),
+        ...groups.flatMap((group) =>
+          group.bars.map(({ bar }) => text.measure(`${bar.count}${likelyPartOf(bar)}`, text.styles.card.counts)),
+        ),
       );
       const barRoom = Math.max(columnWidth - nameWidth - countRoom - 8, 0);
       const largest = Math.max(1, ...groups.flatMap((group) => group.bars.map(({ bar }) => bar.count)));
@@ -1104,7 +1116,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
 
       for (const group of groups) {
         if (draw) {
-          const swatchTop = rowTop + (STYLE.detail.lineHeight - LEGEND_SWATCH) / 2;
+          const swatchTop = rowTop + (text.styles.card.detail.lineHeight - LEGEND_SWATCH) / 2;
 
           marks.push(
             group.side === "unclear"
@@ -1112,15 +1124,15 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
               : `<rect x="${round(x)}" y="${round(swatchTop)}" width="${LEGEND_SWATCH}" height="${LEGEND_SWATCH}" rx="2" fill="${sideColourOf(group.side)}"/>`,
           );
           marks.push(
-            text.draw(capitalised(group.words), x + LEGEND_SWATCH + 6, baselineOf(rowTop + 3, STYLE.detail), {
-              ...STYLE.detail,
+            text.draw(capitalised(group.words), x + LEGEND_SWATCH + 6, baselineOf(rowTop + 3, text.styles.card.detail), {
+              ...text.styles.card.detail,
               fill: colours.secondary,
             }),
           );
           textLines.push(capitalised(group.words));
         }
 
-        rowTop += STYLE.detail.lineHeight + 6;
+        rowTop += text.styles.card.detail.lineHeight + 6;
 
         for (const { summary, bar } of group.bars) {
           const width = (barRoom * bar.count) / largest;
@@ -1128,8 +1140,8 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
 
           if (draw) {
             marks.push(
-              text.draw(nameOf(summary), x, rowTop + barHeight / 2 + (STYLE.name.size * CAP_HEIGHT_RATIO) / 2, {
-                ...STYLE.name,
+              text.draw(nameOf(summary), x, rowTop + barHeight / 2 + text.capHeight(text.styles.card.name.size) / 2, {
+                ...text.styles.card.name,
                 fill: colours.ink,
               }),
             );
@@ -1137,8 +1149,8 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
             if (bar.count > 0) drawSegment(bar, x + nameWidth - 1, width + 2, rowTop, barHeight, false, false);
 
             marks.push(
-              text.draw(count, x + nameWidth + width + 8, rowTop + barHeight / 2 + (STYLE.counts.size * CAP_HEIGHT_RATIO) / 2, {
-                ...STYLE.counts,
+              text.draw(count, x + nameWidth + width + 8, rowTop + barHeight / 2 + text.capHeight(text.styles.card.counts.size) / 2, {
+                ...text.styles.card.counts,
                 fill: colours.ink,
               }),
             );
@@ -1157,20 +1169,20 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
     const drawBars = (cell: Cell, x: number, top: number, draw: boolean) =>
       cell.chart.drawing === "grouped-bar" ? drawCountGroups(cell, x, top, draw) : drawPlacedBars(cell, x, top, draw);
     const columnsTop = headerRuleY + 28;
-    const legendTop = columnsTop + Math.max(...cells.map((cell) => cell.labelLines.length)) * STYLE.label.lineHeight + 16;
-    const legendHeight = Math.max(...cells.map((cell) => cell.legendLines.length)) * STYLE.detail.lineHeight;
+    const legendTop = columnsTop + Math.max(...cells.map((cell) => cell.labelLines.length)) * text.styles.card.label.lineHeight + 16;
+    const legendHeight = Math.max(...cells.map((cell) => cell.legendLines.length)) * text.styles.card.detail.lineHeight;
     const rowsTop = legendTop + legendHeight + (legendHeight > 0 ? 18 : 0);
     const detailsTop = rowsTop + Math.max(...cells.map((cell) => drawBars(cell, 0, rowsTop, false))) + 2;
 
     cells.forEach((cell, index) => {
       const x = index * cellWidth + CELL_PADDING;
 
-      drawLines(cell.labelLines, STYLE.label, colours.secondary, x, columnsTop);
+      drawLines(cell.labelLines, text.styles.card.label, colours.secondary, x, columnsTop);
 
       cell.legendLines.forEach((line, lineIndex) => {
         let itemX = x;
-        const top = legendTop + lineIndex * STYLE.detail.lineHeight;
-        const swatchTop = top + (STYLE.detail.lineHeight - LEGEND_SWATCH) / 2;
+        const top = legendTop + lineIndex * text.styles.card.detail.lineHeight;
+        const swatchTop = top + (text.styles.card.detail.lineHeight - LEGEND_SWATCH) / 2;
 
         for (const item of line) {
           if (item.side === "likely") {
@@ -1192,22 +1204,22 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
             );
 
           marks.push(
-            text.draw(item.words, itemX + LEGEND_SWATCH + 6, baselineOf(top + 3, STYLE.detail), {
-              ...STYLE.detail,
+            text.draw(item.words, itemX + LEGEND_SWATCH + 6, baselineOf(top + 3, text.styles.card.detail), {
+              ...text.styles.card.detail,
               fill: colours.secondary,
             }),
           );
-          itemX += LEGEND_SWATCH + 6 + text.measure(item.words, STYLE.detail) + LEGEND_GAP;
+          itemX += LEGEND_SWATCH + 6 + text.measure(item.words, text.styles.card.detail) + LEGEND_GAP;
         }
 
         textLines.push(line.map((item) => item.words).join("  "));
       });
 
       drawBars(cell, x, rowsTop, true);
-      drawLines(cell.details, STYLE.detail, colours.secondary, x, detailsTop);
+      drawLines(cell.details, text.styles.card.detail, colours.secondary, x, detailsTop);
     });
 
-    const columnsBottom = detailsTop + Math.max(...cells.map((cell) => cell.details.length)) * STYLE.detail.lineHeight;
+    const columnsBottom = detailsTop + Math.max(...cells.map((cell) => cell.details.length)) * text.styles.card.detail.lineHeight;
 
     return { columnCount, cellWidth, columnsBottom, drawsStrips: false };
   };
@@ -1248,12 +1260,12 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
       : []),
   ];
   const legend = legendSentences.join(" ");
-  const legendLines = text.wrap(legend, STYLE.detail, innerWidth).length === 1 ? [legend] : legendSentences;
+  const legendLines = text.wrap(legend, text.styles.card.detail, innerWidth).length === 1 ? [legend] : legendSentences;
 
   for (const sentence of legendLines)
     cursorY = drawLines(
-      text.wrapParts(sentence.split(/(?<=,) /), STYLE.detail, innerWidth, " "),
-      STYLE.detail,
+      text.wrapParts(sentence.split(/(?<=,) /), text.styles.card.detail, innerWidth, " "),
+      text.styles.card.detail,
       colours.secondary,
       PADDING,
       cursorY,
@@ -1263,7 +1275,13 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
   const machineText = machine ? `Measured on ${machine.join(" · ")}` : "";
 
   if (machine)
-    cursorY = drawLines(text.wrapParts([machineText], STYLE.detail, innerWidth), STYLE.detail, colours.secondary, PADDING, cursorY);
+    cursorY = drawLines(
+      text.wrapParts([machineText], text.styles.card.detail, innerWidth),
+      text.styles.card.detail,
+      colours.secondary,
+      PADDING,
+      cursorY,
+    );
 
   cursorY += 6;
 
@@ -1277,7 +1295,13 @@ export function renderCard(benchmark: Benchmark, content: CardContent, mode: Car
   ];
   const provenanceText = provenanceItems.join(" · ");
 
-  cursorY = drawLines(text.wrapParts(provenanceItems, STYLE.detail, innerWidth), STYLE.detail, colours.quiet, PADDING, cursorY);
+  cursorY = drawLines(
+    text.wrapParts(provenanceItems, text.styles.card.detail, innerWidth),
+    text.styles.card.detail,
+    colours.quiet,
+    PADDING,
+    cursorY,
+  );
 
   const height = Math.ceil(cursorY + 24);
   const altText = cardAltText(benchmark, content);
