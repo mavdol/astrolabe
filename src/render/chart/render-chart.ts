@@ -360,7 +360,7 @@ export function renderChart(benchmark: Benchmark, block: ChartBlock, options: Ch
   }
 
   const plotTop = y + (room - plotHeight) / 2;
-  const plot = content.plot.draw(text, colours, { x: padding, y: plotTop, width: innerWidth, height: plotHeight });
+  const plot = content.plot.draw(text, colours, { x: padding, y: plotTop, width: innerWidth, height: plotHeight }, options.theme.marks);
 
   marks.push(...plot.marks);
   textLines.push(...plot.textLines);

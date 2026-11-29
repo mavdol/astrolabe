@@ -1,4 +1,4 @@
-import type { Colours, MarkerShape } from "../../themes/theme.js";
+import type { Colours, MarkerShape, MarkStyle } from "../../themes/theme.js";
 import { escapeXml, type SvgTextRenderer } from "../svg-text.js";
 
 export interface PlotHeights {
@@ -23,12 +23,8 @@ export interface DrawnPlot {
 export interface Plot {
   /** The heights the plot can take at this width: below the smallest its text or its rows would not be readable. */
   heightsAt(width: number, text: SvgTextRenderer): PlotHeights;
-  draw(text: SvgTextRenderer, colours: Colours, area: PlotArea): DrawnPlot;
+  draw(text: SvgTextRenderer, colours: Colours, area: PlotArea, markStyle: MarkStyle): DrawnPlot;
 }
-
-/** The soft disc behind a marker, so the estimate reads first. */
-const HALO_RADIUS = 10;
-const HALO_OPACITY = 0.16;
 
 /**
  * Marks a group the page grows into place from one position along the axis: from zero for an effect,
@@ -36,12 +32,17 @@ const HALO_OPACITY = 0.16;
  */
 export const growsFrom = (position: number, marks: string) => `<g data-grow-from="${round(position)}">${marks}</g>`;
 
-/** A marker with its halo, which the page brings in with a spring. */
-export const poppingMarker = (shape: MarkerShape, x: number, y: number, colour: string, halo: string, hollow = false) =>
-  `<g data-pop=""><circle cx="${round(x)}" cy="${round(y)}" r="${HALO_RADIUS}" fill="${colour}" fill-opacity="${HALO_OPACITY}"/>${hollow ? marker(shape, x, y, halo, colour) : marker(shape, x, y, colour, halo)}</g>`;
-
-export const MARKER_RADIUS = 5;
-export const INTERVAL_STROKE = 2;
+/** A marker with its halo, the soft disc that makes the estimate read first, which the page brings in with a spring. */
+export const poppingMarker = (
+  markStyle: MarkStyle,
+  shape: MarkerShape,
+  x: number,
+  y: number,
+  colour: string,
+  halo: string,
+  hollow = false,
+) =>
+  `<g data-pop=""><circle cx="${round(x)}" cy="${round(y)}" r="${markStyle.halo.radius}" fill="${colour}" fill-opacity="${markStyle.halo.opacity}"/>${hollow ? marker(markStyle, shape, x, y, halo, colour) : marker(markStyle, shape, x, y, colour, halo)}</g>`;
 
 const INTERVAL_CAP = 8;
 
@@ -55,8 +56,8 @@ export function widestOf(text: SvgTextRenderer, texts: string[], style: Paramete
   return Math.max(0, ...texts.map((entry) => text.measure(entry, style)));
 }
 
-export function marker(shape: MarkerShape, x: number, y: number, colour: string, halo: string): string {
-  const r = MARKER_RADIUS;
+export function marker(markStyle: MarkStyle, shape: MarkerShape, x: number, y: number, colour: string, halo: string): string {
+  const r = markStyle.markerRadius;
   const outline = `fill="${colour}" stroke="${halo}" stroke-width="1.5"`;
 
   switch (shape) {
@@ -72,7 +73,7 @@ export function marker(shape: MarkerShape, x: number, y: number, colour: string,
 }
 
 /** An interval drawn across, with a cap at each end. */
-export function intervalAcross(from: number, to: number, y: number, colour: string, width = INTERVAL_STROKE): string {
+export function intervalAcross(from: number, to: number, y: number, colour: string, width: number): string {
   const cap = INTERVAL_CAP / 2;
   const path = `M${round(from)} ${round(y)}H${round(to)}M${round(from)} ${round(y - cap)}V${round(y + cap)}M${round(to)} ${round(y - cap)}V${round(y + cap)}`;
 
@@ -80,7 +81,7 @@ export function intervalAcross(from: number, to: number, y: number, colour: stri
 }
 
 /** An interval drawn upwards, with a cap at each end. */
-export function intervalUpwards(from: number, to: number, x: number, colour: string, width = INTERVAL_STROKE): string {
+export function intervalUpwards(from: number, to: number, x: number, colour: string, width: number): string {
   const cap = INTERVAL_CAP / 2;
   const path = `M${round(x)} ${round(from)}V${round(to)}M${round(x - cap)} ${round(from)}H${round(x + cap)}M${round(x - cap)} ${round(to)}H${round(x + cap)}`;
 

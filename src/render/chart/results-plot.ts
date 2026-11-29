@@ -1,9 +1,8 @@
-import type { Colours } from "../../themes/theme.js";
+import type { Colours, MarkStyle } from "../../themes/theme.js";
 import type { Decimals } from "../number-format.js";
 import { escapeXml, type SvgTextRenderer } from "../svg-text.js";
 import {
   growsFrom,
-  INTERVAL_STROKE,
   intervalAcross,
   linkedName,
   round,
@@ -160,7 +159,7 @@ function valueColumnsOf(plot: ResultsPlot, text: SvgTextRenderer) {
   };
 }
 
-function drawResults(plot: ResultsPlot, text: SvgTextRenderer, colours: Colours, area: PlotArea): DrawnPlot {
+function drawResults(plot: ResultsPlot, text: SvgTextRenderer, colours: Colours, area: PlotArea, markStyle: MarkStyle): DrawnPlot {
   const { x, width } = area;
   const layout = layoutOf(plot, text, width);
   const room = area.height - layout.fixedHeight;
@@ -270,8 +269,8 @@ function drawResults(plot: ResultsPlot, text: SvgTextRenderer, colours: Colours,
             `<rect x="${round(plotLeft)}" y="${round(middle - barHeight / 2)}" width="${round(Math.max(0, end - plotLeft))}" height="${round(barHeight)}" fill="${bar.colour}"/>`,
             ...(interval
               ? [
-                  intervalAcross(interval[0], interval[1], middle, colours.background, INTERVAL_STROKE + 2.5),
-                  intervalAcross(interval[0], interval[1], middle, colours.ink, INTERVAL_STROKE),
+                  intervalAcross(interval[0], interval[1], middle, colours.background, markStyle.intervalStroke + 2.5),
+                  intervalAcross(interval[0], interval[1], middle, colours.ink, markStyle.intervalStroke),
                 ]
               : []),
           ].join(""),
@@ -359,6 +358,6 @@ export function resultsPlot(plot: ResultsPlot): Plot {
         largest: fixedHeight + keyRowsOf(plot) * BAR_PITCH.usual + barCountOf(plot) * BAR_PITCH.largest,
       };
     },
-    draw: (text, colours, area) => drawResults(plot, text, colours, area),
+    draw: (text, colours, area, markStyle) => drawResults(plot, text, colours, area, markStyle),
   };
 }

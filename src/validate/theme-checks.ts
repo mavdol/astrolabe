@@ -142,6 +142,13 @@ function ruleIssuesOf(theme: Theme, file: string): Issue[] {
       `a chapter leaves its chart ${chartWidth} px, narrower than the phone version (${NARROW_WIDTH} px): widen the page or narrow the heading's column`,
     );
 
+  if (theme.marks.halo.radius > 0 && theme.marks.halo.radius <= theme.marks.markerRadius)
+    error(
+      "schema",
+      "marks.halo.radius",
+      `a halo of ${theme.marks.halo.radius} px hides behind a marker of ${theme.marks.markerRadius} px: make it larger, or 0 for none`,
+    );
+
   if (page.narrowBelow >= page.singleColumnBelow)
     error(
       "V53",

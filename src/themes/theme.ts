@@ -122,6 +122,16 @@ export interface PageType {
   stepFigure: DisplayStyle;
 }
 
+/** How the marks of a chart are drawn; which mark a chart uses is never a theme's choice. */
+export interface MarkStyle {
+  /** The radius of a candidate's marker, in px. */
+  markerRadius: number;
+  /** The thickness of an interval's line, in px. */
+  intervalStroke: number;
+  /** The soft disc behind a marker, so the estimate reads first. */
+  halo: { radius: number; opacity: number };
+}
+
 /**
  * Everything a design fixes: colours of each mode, faces, type and measures. The file decides what is
  * shown and in which arrangement; the theme decides how it looks.
@@ -159,7 +169,16 @@ export interface Theme {
      * (tags, buttons, the tooltip, the filters). Dots stay round.
      */
     radius: { mark: number; control: number };
+    /** A chapter's heading beside its body, in a column of its own, or above it, the body taking the frame's width. */
+    chapterHead: "beside" | "above";
+    /** Whether the page shows its ruler, the list of its parts left of the frame on wide screens. */
+    ruler: boolean;
+    /** The question and its lede set from the left edge, or centred. */
+    hero: "start" | "centre";
+    /** Multiplies the space above and below every part of the page; gutters, controls and the space inside a line keep theirs. */
+    spacing: number;
   };
+  marks: MarkStyle;
   motion: {
     /** Whether parts arrive as the reader scrolls and marks grow into place; the reader's reduced motion always wins. */
     enabled: boolean;

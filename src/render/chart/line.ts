@@ -1,5 +1,5 @@
 import type { Value } from "../../schema/benchmark.js";
-import type { Colours, SeriesStyle } from "../../themes/theme.js";
+import type { Colours, SeriesStyle, MarkStyle } from "../../themes/theme.js";
 import { finestDecimals, lowerFirstLetterOfWord, STATISTIC_WORD, valueDecimals } from "../describe.js";
 import { formatInterval, formatLevel, formatNumber, type Decimals } from "../number-format.js";
 import type { SvgTextRenderer } from "../svg-text.js";
@@ -51,7 +51,7 @@ const LARGEST_END_LABEL_SHARE = 0.3;
 const SMALLEST_X_LABEL_SPACE = 36;
 const DODGE = 4;
 
-function drawLines(plot: LinePlot, text: SvgTextRenderer, colours: Colours, area: PlotArea): DrawnPlot {
+function drawLines(plot: LinePlot, text: SvgTextRenderer, colours: Colours, area: PlotArea, markStyle: MarkStyle): DrawnPlot {
   const marks: string[] = [];
   const textLines: string[] = [];
   const tickStyle = { ...text.styles.plot.tick, fill: colours.secondary };
@@ -140,7 +140,7 @@ function drawLines(plot: LinePlot, text: SvgTextRenderer, colours: Colours, area
               yScale.position(point.interval[1]),
               xOf(index, lineIndex),
               line.series.colour,
-              1.5,
+              markStyle.intervalStroke - 0.5,
             ),
           ),
         );
@@ -150,7 +150,14 @@ function drawLines(plot: LinePlot, text: SvgTextRenderer, colours: Colours, area
       if (point)
         marks.push(
           tag(
-            poppingMarker(line.series.shape, xOf(index, lineIndex), yScale.position(point.value), line.series.colour, colours.background),
+            poppingMarker(
+              markStyle,
+              line.series.shape,
+              xOf(index, lineIndex),
+              yScale.position(point.value),
+              line.series.colour,
+              colours.background,
+            ),
           ),
         );
     });
@@ -257,7 +264,7 @@ export function lineContent(inputs: ChartInputs): ChartContent {
         usual: FIXED_HEIGHT + Math.min(Math.max(width * 0.45, 200), 340),
         largest: FIXED_HEIGHT + Math.max(width * 0.75, 340),
       }),
-      draw: (text, colours, area) => drawLines(plot, text, colours, area),
+      draw: (text, colours, area, markStyle) => drawLines(plot, text, colours, area, markStyle),
     },
     subtitle: `${metric.label}, ${statisticWord(metric)} in ${metric.unit} by ${level} · ${directionWords(metric)}${axis.logScale ? " · log scale" : ""}`,
     howToRead,
