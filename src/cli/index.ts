@@ -17,6 +17,8 @@ import { AVAILABLE_FORMATS, buildOutputs, SITE_FOLDER, type BuildResult, type Ou
 import { buildDateFrom, continuousIntegrationFrom, lookupOf, restsOnUnblindedJudges } from "../render/describe.js";
 import { pictureHtml } from "../render/exports.js";
 import { servePreview } from "../preview/serve.js";
+import { pathBesideTheme } from "../themes/theme-file.js";
+import type { ThemeInput } from "../validate/theme-checks.js";
 import { validate } from "../validate/validate.js";
 
 const packageVersion: string = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
@@ -93,21 +95,41 @@ function loadRawOrReport(benchmarkFile: unknown, benchmarkPath: string) {
   return parsed.success ? loadRaw(parsed.data.results, benchmarkPath) : {};
 }
 
-/** The theme file the benchmark names, read beside it; nothing for a shipped theme or a file that is not there. */
-function themeFileOf(benchmarkFile: unknown, benchmarkPath: string): unknown {
+/**
+ * The theme file the benchmark names, read beside it, with every font and licence it names; nothing for a
+ * shipped theme. A file that is not there is left out, for validate to name.
+ */
+function themeInputOf(benchmarkFile: unknown, benchmarkPath: string): ThemeInput | undefined {
   const theme = (benchmarkFile as { style?: { theme?: unknown } } | null)?.style?.theme;
 
   if (typeof theme !== "string" || !isThemeFilePath(theme)) return undefined;
 
-  const path = resolve(dirname(benchmarkPath), theme);
+  const folder = dirname(benchmarkPath);
+  const themePath = resolve(folder, theme);
 
-  return existsSync(path) ? readJson(path) : undefined;
+  if (!existsSync(themePath)) return { content: undefined, files: {} };
+
+  const content = readJson(themePath);
+  const fonts = (content as { fonts?: Record<string, { files?: unknown; licence?: unknown }> } | null)?.fonts ?? {};
+  const named = Object.values(fonts).flatMap((face) => [
+    ...(typeof face?.files === "object" && face.files !== null ? Object.values(face.files) : []),
+    face?.licence,
+  ]);
+  const files: Record<string, Uint8Array> = {};
+
+  for (const declared of named.filter((path): path is string => typeof path === "string")) {
+    const at = pathBesideTheme(theme, declared);
+
+    if (at !== undefined && existsSync(resolve(folder, at))) files[at] = readFileSync(resolve(folder, at));
+  }
+
+  return { content, files };
 }
 
 function runValidate(fileArgument?: string): number {
   const benchmarkPath = findBenchmark(fileArgument);
   const benchmarkFile = readJson(benchmarkPath);
-  const report = validate(benchmarkFile, loadRawOrReport(benchmarkFile, benchmarkPath), themeFileOf(benchmarkFile, benchmarkPath));
+  const report = validate(benchmarkFile, loadRawOrReport(benchmarkFile, benchmarkPath), themeInputOf(benchmarkFile, benchmarkPath));
   const errorCount = printIssues(report.issues);
 
   if (errorCount > 0) return 1;
@@ -124,7 +146,7 @@ function runCompute(fileArgument?: string): number {
   const planReport = validate(
     { ...benchmarkFile, results: withoutStamp(benchmarkFile.results) },
     {},
-    themeFileOf(benchmarkFile, benchmarkPath),
+    themeInputOf(benchmarkFile, benchmarkPath),
   );
 
   if (printIssues(planReport.issues.filter((issue) => issue.severity === "error")) > 0) return 1;
@@ -185,7 +207,7 @@ function validateAndBuild(
   const benchmarkPath = findBenchmark(fileArgument);
   const benchmarkFile = readJson(benchmarkPath);
   const rawFiles = loadRawOrReport(benchmarkFile, benchmarkPath);
-  const report = validate(benchmarkFile, rawFiles, themeFileOf(benchmarkFile, benchmarkPath));
+  const report = validate(benchmarkFile, rawFiles, themeInputOf(benchmarkFile, benchmarkPath));
 
   if (printIssues(report.issues) > 0) {
     console.log("Nothing was written: fix the errors above, then build again.");

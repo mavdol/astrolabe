@@ -2,15 +2,43 @@ import { NARROW_WIDTH, PAGE_CHART_ENLARGEMENT } from "../render/site/blocks.js";
 import { chapterFigureWidthOf } from "../render/site/page-style.js";
 import type { Issue } from "../rules/registry.js";
 import { isThemeFilePath, SHIPPED_THEME_NAMES, type Style } from "../schema/presentation.js";
-import { themeFileSchema } from "../schema/theme.js";
+import { posix } from "node:path";
+import { themeFileSchema, type ThemeFile, type ThemeFontFile } from "../schema/theme.js";
+import { glyphDataOf, readFont, type ReadFont } from "../themes/glyph-data.js";
 import { themeOf } from "../themes/shipped.js";
-import { themeFromFile } from "../themes/theme-file.js";
-import { contrastRatio, MARK_CONTRAST, TEXT_CONTRAST, type Colours, type Mode, type Theme } from "../themes/theme.js";
+import { pathBesideTheme, themeFromFile } from "../themes/theme-file.js";
+import {
+  contrastRatio,
+  MARK_CONTRAST,
+  TEXT_CONTRAST,
+  type Colours,
+  type FontFile,
+  type Mode,
+  type Theme,
+  type ThemeFont,
+} from "../themes/theme.js";
 
 /** The smallest text a chart, an image or the card may hold, as read (V49). */
 const SMALLEST_CHART_TEXT = 12;
 /** The smallest text on the page: the ruler's labels in astrolabe. */
 const SMALLEST_PAGE_TEXT = 10;
+
+/** The characters the generator writes in every page and image: a face must draw them all (V58). */
+const CHARACTERS_WRITTEN = [
+  ...Array.from({ length: 0x7e - 0x20 + 1 }, (_, index) => String.fromCharCode(0x20 + index)),
+  "−",
+  "×",
+  "·",
+  "…",
+];
+const FALLBACK_OF = { text: "system-ui, sans-serif", mono: "ui-monospace, monospace" } as const;
+const FORMAT_OF: Record<string, FontFile["format"]> = { woff2: "woff2", woff: "woff", ttf: "truetype", otf: "opentype" };
+
+/** A theme file as the command line reads it: its content, and every file it names, by path from the benchmark's folder. */
+export interface ThemeInput {
+  content: unknown;
+  files: Record<string, Uint8Array>;
+}
 
 /** A ratio as read, never rounded up to the floor it misses. */
 const ratioText = (ratio: number) => `${(Math.floor(ratio * 10) / 10).toFixed(1)}:1`;
@@ -124,20 +152,133 @@ function ruleIssuesOf(theme: Theme, file: string): Issue[] {
   return issues;
 }
 
+/** The characters the pages and images write that a font has no glyph for. */
+export const charactersMissingFrom = (font: ReadFont) => CHARACTERS_WRITTEN.filter((character) => !(character in font.glyphs.glyphs));
+
+/** The faces a theme brings, read from their files; each file that cannot be used is an issue. */
+function fontsOf(
+  declared: ThemeFile["fonts"],
+  themePath: string,
+  files: Record<string, Uint8Array>,
+  issues: Issue[],
+): Partial<Theme["fonts"]> {
+  const fonts: Partial<Theme["fonts"]> = {};
+  const error = (rule: string, path: string, message: string) =>
+    issues.push({ severity: "error", rule, path: `${themePath}#${path}`, message });
+  const fileAt = (path: string, declaredPath: string): { at: string; bytes: Uint8Array } | undefined => {
+    const at = pathBesideTheme(themePath, declaredPath);
+
+    if (at === undefined) error("schema", path, `"${declaredPath}" leaves the benchmark's folder: keep the theme's files inside it`);
+    else if (files[at] === undefined) error("schema", path, `the file "${at}" was not found`);
+    else return { at, bytes: files[at] };
+
+    return undefined;
+  };
+
+  for (const role of ["text", "mono"] as const) {
+    const face: ThemeFontFile | undefined = declared?.[role];
+
+    if (!face) continue;
+
+    const read: { file: FontFile; font: ReadFont }[] = [];
+
+    for (const [weightText, declaredPath] of Object.entries(face.files)) {
+      const path = `fonts.${role}.files.${weightText}`;
+      const found = fileAt(path, declaredPath!);
+
+      if (!found) continue;
+
+      let font: ReadFont;
+
+      try {
+        font = readFont(found.bytes);
+      } catch (failure) {
+        error("V58", path, `"${found.at}" cannot be read as a font: ${(failure as Error).message}`);
+        continue;
+      }
+
+      if (font.embeddingRefused) error("V58", path, `"${found.at}" cannot be used: ${font.embeddingRefused}`);
+
+      const missing = charactersMissingFrom(font);
+
+      if (missing.length > 0)
+        error(
+          "V58",
+          path,
+          `"${found.at}" has no glyph for ${missing.map((character) => `"${character}"`).join(", ")}, which the pages and images write`,
+        );
+
+      read.push({
+        file: {
+          weight: Number(weightText) as FontFile["weight"],
+          file: posix.basename(found.at),
+          format: FORMAT_OF[posix.extname(found.at).slice(1).toLowerCase()],
+          contents: () => found.bytes,
+        },
+        font,
+      });
+    }
+
+    const licence = fileAt(`fonts.${role}.licence`, face.licence);
+
+    if (licence && new TextDecoder().decode(licence.bytes).trim() === "")
+      error("V58", `fonts.${role}.licence`, `"${licence.at}" is empty: ship the font's licence with it`);
+
+    if (read.length !== Object.keys(face.files).length || !licence) continue;
+
+    const themeFont: ThemeFont = {
+      family: face.family,
+      fallback: face.fallback ?? FALLBACK_OF[role],
+      files: read.map(({ file }) => file).sort((first, second) => first.weight - second.weight),
+      licence: { file: posix.basename(licence.at), contents: () => licence.bytes },
+      ...(face.features ? { features: face.features } : {}),
+      glyphs: glyphDataOf(read.map(({ file, font }) => [file.weight, font])),
+    };
+
+    fonts[role] = themeFont;
+  }
+
+  return fonts;
+}
+
+/** Two files the site would copy under one name into its fonts folder. */
+function sameNameIssues(theme: Theme, themePath: string): Issue[] {
+  const assets = [...theme.fonts.text.files, ...theme.fonts.mono.files, theme.fonts.text.licence, theme.fonts.mono.licence];
+  const byName = new Map<string, Uint8Array>();
+  const issues: Issue[] = [];
+
+  for (const asset of assets) {
+    const contents = asset.contents();
+    const earlier = byName.get(asset.file);
+
+    if (earlier && Buffer.compare(Buffer.from(earlier), Buffer.from(contents)) !== 0)
+      issues.push({
+        severity: "error",
+        rule: "schema",
+        path: `${themePath}#fonts`,
+        message: `two different files are named "${asset.file}": the site copies them into one folder, so give them names of their own`,
+      });
+
+    byName.set(asset.file, contents);
+  }
+
+  return issues;
+}
+
 /**
  * The theme the file names, and what is wrong with it. A shipped theme is taken as it is; a theme file
- * must pass its schema and the rules that hold for every page: contrast, the colours kept for verdicts,
- * the smallest text, and a frame wide enough for the charts.
+ * must pass its schema and the rules that hold for every page: fonts that may be embedded and draw every
+ * character written, contrast, the colours kept for verdicts, the smallest text, and a frame wide enough for the charts.
  */
-export function checkTheme(style: Style | undefined, themeFile: unknown): { theme?: Theme; issues: Issue[] } {
+export function checkTheme(style: Style | undefined, input: ThemeInput | undefined): { theme?: Theme; issues: Issue[] } {
   if (!isThemeFilePath(style?.theme)) return { theme: themeOf(style), issues: [] };
 
   const file = style.theme;
 
-  if (themeFile === undefined)
+  if (input?.content === undefined)
     return { issues: [{ severity: "error", rule: "schema", path: "style.theme", message: `the theme file "${file}" was not found` }] };
 
-  const parsed = themeFileSchema.safeParse(themeFile);
+  const parsed = themeFileSchema.safeParse(input.content);
 
   if (!parsed.success)
     return {
@@ -149,8 +290,9 @@ export function checkTheme(style: Style | undefined, themeFile: unknown): { them
       })),
     };
 
-  const theme = themeFromFile(parsed.data);
-  const issues = ruleIssuesOf(theme, file);
+  const fontIssues: Issue[] = [];
+  const theme = themeFromFile(parsed.data, fontsOf(parsed.data.fonts, file, input.files, fontIssues));
+  const issues = [...fontIssues, ...sameNameIssues(theme, file), ...ruleIssuesOf(theme, file)];
 
   return { theme: issues.length === 0 ? theme : undefined, issues };
 }

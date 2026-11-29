@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -7,17 +7,21 @@ import { buildOutputs } from "../src/render/build.js";
 import { cardContentOf, renderCard } from "../src/render/card.js";
 import { defaultFilterState } from "../src/render/chart/chart-data.js";
 import { renderChart } from "../src/render/chart/render-chart.js";
+import { nearestWeight } from "../src/render/svg-text.js";
 import { renderPage } from "../src/render/site/page.js";
 import { pageStyle } from "../src/render/site/page-style.js";
 import { benchmarkSchema } from "../src/schema/benchmark.js";
 import { styleSchema } from "../src/schema/presentation.js";
 import type { ChartBlock } from "../src/schema/presentation.js";
 import { ASTROLABE } from "../src/themes/astrolabe.js";
+import { glyphDataOf, readFont } from "../src/themes/glyph-data.js";
 import { themeOf } from "../src/themes/shipped.js";
 import { SMALLEST_SERIES } from "../src/schema/theme.js";
 import { themeFromFile } from "../src/themes/theme-file.js";
 import type { Theme } from "../src/themes/theme.js";
+import { charactersMissingFrom } from "../src/validate/theme-checks.js";
 import { validate } from "../src/validate/validate.js";
+import { sfntOf, withEmbeddingPermissions } from "./fonts.js";
 
 const context = { generatorVersion: "0.2.0", buildDate: "2026-11-28" };
 const path = "examples/json-cli-parse/benchmark.json";
@@ -147,7 +151,7 @@ describe("a theme", () => {
 describe("a theme file", () => {
   const rawFiles = loadRaw(parsers.results, path);
   const withThemeFile = { ...parsers, style: { ...parsers.style, theme: "theme/brand.json" } };
-  const check = (themeFile: unknown) => validate(withThemeFile, rawFiles, themeFile);
+  const check = (themeFile: unknown) => validate(withThemeFile, rawFiles, { content: themeFile, files: {} });
   const errorsOf = (themeFile: unknown) =>
     check(themeFile)
       .issues.filter((issue) => issue.severity === "error")
@@ -175,7 +179,7 @@ describe("a theme file", () => {
     expect(theme.colours.dark).toEqual(ASTROLABE.colours.dark);
     expect(theme.text.page.figureUnit).toEqual({ ...ASTROLABE.text.page.figureUnit, size: 20 });
     expect(theme.page).toEqual({ ...ASTROLABE.page, chapterHeadWidth: 320 });
-    expect(theme.fonts).toBe(ASTROLABE.fonts);
+    expect(theme.fonts).toEqual(ASTROLABE.fonts);
   });
 
   it("passes validate when it keeps the rules, and is the theme the build draws with", () => {
@@ -225,5 +229,139 @@ describe("a theme file", () => {
 
   it("is refused when its frame leaves the charts narrower than their phone version", () => {
     expect(errorsOf({ name: "brand", page: { width: 760 } })).toEqual(["V53 theme/brand.json#page.width"]);
+  });
+});
+
+describe("a theme's fonts", () => {
+  const rawFiles = loadRaw(parsers.results, path);
+  const withThemeFile = { ...parsers, style: { ...parsers.style, theme: "theme/brand.json" } };
+  const asset = (file: string) => readFileSync(`assets/fonts/${file}`);
+  const monoFiles = { 400: asset("geist-mono-latin-400-normal.woff2"), 500: asset("geist-mono-latin-500-normal.woff2") };
+  const brandMono = {
+    family: "Brand Mono",
+    files: { 400: "fonts/brand-400.woff2", 500: "fonts/brand-500.woff2" },
+    licence: "fonts/OFL.txt",
+  };
+  const brandFiles = {
+    "theme/fonts/brand-400.woff2": monoFiles[400],
+    "theme/fonts/brand-500.woff2": monoFiles[500],
+    "theme/fonts/OFL.txt": asset("OFL-Geist.txt"),
+  };
+  const check = (text: Record<string, unknown>, files: Record<string, Uint8Array> = brandFiles) =>
+    validate(withThemeFile, rawFiles, { content: { name: "brand", fonts: { text } }, files });
+  const errorsOf = (text: Record<string, unknown>, files?: Record<string, Uint8Array>) =>
+    check(text, files)
+      .issues.filter((issue) => issue.severity === "error")
+      .map((issue) => `${issue.rule} ${issue.path}`);
+
+  it("are read into the glyph data astrolabe ships for its own", () => {
+    const bundled = (file: string) => {
+      const {
+        family: _family,
+        copyright: _copyright,
+        license: _license,
+        source: _source,
+        ...data
+      } = JSON.parse(readFileSync(`src/render/fonts/${file}`, "utf8"));
+
+      return data;
+    };
+
+    expect(glyphDataOf([400, 500, 600, 700].map((weight) => [weight, readFont(asset(`inter-latin-${weight}-normal.woff`))]))).toEqual(
+      bundled("inter.json"),
+    );
+    expect(
+      glyphDataOf([
+        [400, readFont(monoFiles[400])],
+        [500, readFont(monoFiles[500])],
+      ]),
+    ).toEqual(bundled("geist-mono.json"));
+  });
+
+  it("fill a missing weight as a browser does, so that a chart drawn as paths matches the page", () => {
+    expect([300, 400, 500, 600, 800].map((wanted) => nearestWeight([400, 700], wanted))).toEqual([400, 400, 400, 700, 700]);
+    expect([400, 600].map((wanted) => nearestWeight([400, 500], wanted))).toEqual([400, 500]);
+    expect(nearestWeight([500], 400)).toBe(500);
+  });
+
+  it("draw the page, the charts and the card when they pass validate", () => {
+    const report = check(brandMono);
+
+    expect(report.issues.filter((issue) => issue.severity === "error")).toEqual([]);
+    expect(report.theme?.fonts.text.family).toBe("Brand Mono");
+    expect(report.theme?.fonts.mono).toBe(ASTROLABE.fonts.mono);
+
+    const folder = mkdtempSync(join(tmpdir(), "astrolabe-theme-fonts-"));
+
+    buildOutputs(parsers, ["svg", "site"], folder, context, { rawFiles, theme: report.theme });
+
+    const css = readFileSync(join(folder, "site", "page.css"), "utf8");
+
+    expect(readdirSync(join(folder, "site", "fonts")).sort()).toEqual(
+      [
+        "OFL-Geist.txt",
+        "OFL.txt",
+        "brand-400.woff2",
+        "brand-500.woff2",
+        "geist-mono-latin-400-normal.woff2",
+        "geist-mono-latin-500-normal.woff2",
+      ].sort(),
+    );
+    expect(readFileSync(join(folder, "site", "fonts", "brand-500.woff2")).equals(monoFiles[500])).toBe(true);
+    expect(css).toContain(
+      '@font-face { font-family: "Brand Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("fonts/brand-500.woff2") format("woff2"); }',
+    );
+    expect(css).toContain('font: 400 15px/1.55 "Brand Mono", system-ui, sans-serif;');
+    expect(css).not.toContain("font-family: Inter");
+
+    const card = readFileSync(join(folder, "exports", "readme-card-light.svg"), "utf8");
+    const textGlyphs = [...card.matchAll(/<path id="g(\d+)-(\d+)" d="([^"]+)"\/>/g)];
+    const geist = JSON.parse(readFileSync("src/render/fonts/geist-mono.json", "utf8"));
+
+    expect(textGlyphs.length).toBeGreaterThan(10);
+
+    for (const [, weight, codePoint, outline] of textGlyphs)
+      expect(outline).toBe(geist.weights[nearestWeight([400, 500], Number(weight))].glyphs[String.fromCodePoint(Number(codePoint))].path);
+  });
+
+  it("are refused when a file is missing, leaves the benchmark's folder, or is no font", () => {
+    expect(errorsOf(brandMono, { ...brandFiles, "theme/fonts/brand-500.woff2": undefined! })).toEqual([
+      "schema theme/brand.json#fonts.text.files.500",
+    ]);
+    expect(errorsOf({ ...brandMono, files: { 400: "../../brand-400.woff2" } })).toEqual(["schema theme/brand.json#fonts.text.files.400"]);
+    expect(errorsOf(brandMono, { ...brandFiles, "theme/fonts/brand-400.woff2": Buffer.from("not a font") })).toEqual([
+      "V58 theme/brand.json#fonts.text.files.400",
+    ]);
+  });
+
+  it("are refused when their licence forbids embedding them, or is missing or empty", () => {
+    const sfnt = sfntOf(asset("inter-latin-400-normal.woff"));
+    const restricted = { ...brandMono, files: { 400: "fonts/brand-400.ttf" } };
+
+    expect(errorsOf(restricted, { ...brandFiles, "theme/fonts/brand-400.ttf": sfnt })).toEqual([]);
+    expect(errorsOf(restricted, { ...brandFiles, "theme/fonts/brand-400.ttf": withEmbeddingPermissions(sfnt, 0x0002) })).toEqual([
+      "V58 theme/brand.json#fonts.text.files.400",
+    ]);
+    expect(errorsOf(brandMono, { ...brandFiles, "theme/fonts/OFL.txt": Buffer.from("\n") })).toEqual([
+      "V58 theme/brand.json#fonts.text.licence",
+    ]);
+    expect(errorsOf({ ...brandMono, licence: "fonts/LICENSE.txt" })).toEqual(["schema theme/brand.json#fonts.text.licence"]);
+  });
+
+  it("are refused when a font lacks a character the pages and images write", () => {
+    const font = readFont(monoFiles[400]);
+    const { "×": _times, ...glyphs } = font.glyphs.glyphs;
+
+    expect(charactersMissingFrom(font)).toEqual([]);
+    expect(charactersMissingFrom({ ...font, glyphs: { ...font.glyphs, glyphs } })).toEqual(["×"]);
+  });
+
+  it("are refused when two different files would take one name in the site's fonts folder", () => {
+    expect(
+      errorsOf(
+        { ...brandMono, licence: "fonts/OFL-Geist.txt" },
+        { ...brandFiles, "theme/fonts/OFL-Geist.txt": Buffer.from("Another licence") },
+      ),
+    ).toEqual(["schema theme/brand.json#fonts"]);
   });
 });

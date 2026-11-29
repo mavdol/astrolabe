@@ -11,6 +11,25 @@ const HALO_WIDTH = 3;
 const weightsIn = (glyphs: GlyphData) => Object.keys(glyphs.weights).map(Number);
 
 /**
+ * The weight a browser draws when the face lacks the one asked for: between 400 and 500, the next heavier
+ * up to 500, then lighter ones, then heavier; below 400, lighter first; above 500, heavier first.
+ */
+export function nearestWeight(available: number[], wanted: number): number {
+  if (available.includes(wanted)) return wanted;
+
+  const lighter = available.filter((weight) => weight < wanted).sort((first, second) => second - first);
+  const heavier = available.filter((weight) => weight > wanted).sort((first, second) => first - second);
+
+  if (wanted >= 400 && wanted <= 500) {
+    const upToMedium = heavier.filter((weight) => weight <= 500);
+
+    return [...upToMedium, ...lighter, ...heavier.filter((weight) => weight > 500)][0];
+  }
+
+  return (wanted < 400 ? [...lighter, ...heavier] : [...heavier, ...lighter])[0];
+}
+
+/**
  * Draws text as paths with the theme's faces, so a standalone SVG looks the
  * same on every device. Each glyph is defined once in <defs> and reused.
  */
@@ -42,11 +61,9 @@ export class SvgTextRenderer {
     return style.mono ? this.fonts.mono.glyphs : this.fonts.text.glyphs;
   }
 
-  /** The weight drawn: the one asked for, or the heaviest lighter one the face has. */
+  /** The weight drawn: the one asked for, or the nearest the face has, as a browser chooses it (CSS Fonts, font matching). */
   private weightOf(style: TextStyle): number {
-    const weights = style.mono ? this.weights.mono : this.weights.text;
-
-    return Math.max(...weights.filter((weight) => weight <= style.weight), Math.min(...weights));
+    return nearestWeight(style.mono ? this.weights.mono : this.weights.text, style.weight);
   }
 
   private glyphFor(character: string, style: TextStyle): { key: string; glyph: Glyph } {

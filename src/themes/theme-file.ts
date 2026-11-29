@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import type { ThemeFile } from "../schema/theme.js";
 import { ASTROLABE } from "./astrolabe.js";
 import type { Theme } from "./theme.js";
@@ -26,9 +27,20 @@ function laidOver(base: unknown, given: unknown): unknown {
   return merged;
 }
 
-/** The theme a file describes: astrolabe, with the file's fields in place of its own. Fonts stay astrolabe's. */
-export function themeFromFile(file: ThemeFile): Theme {
-  const { $schema: _schema, ...fields } = file;
+/**
+ * Where a file the theme names lies, from the benchmark's folder: its path from the theme file, joined to
+ * the theme file's folder. Nothing when it would leave the benchmark's folder.
+ */
+export function pathBesideTheme(themePath: string, declared: string): string | undefined {
+  const joined = posix.normalize(posix.join(posix.dirname(themePath), declared));
 
-  return laidOver(ASTROLABE, camelCased(fields)) as Theme;
+  return joined.startsWith("../") || joined === ".." ? undefined : joined;
+}
+
+/** The theme a file describes: astrolabe, with the file's fields in place of its own, and the faces it brings in place of astrolabe's. */
+export function themeFromFile(file: ThemeFile, fonts: Partial<Theme["fonts"]> = {}): Theme {
+  const { $schema: _schema, fonts: _declaredFonts, ...fields } = file;
+  const theme = laidOver(ASTROLABE, camelCased(fields)) as Theme;
+
+  return { ...theme, fonts: { ...ASTROLABE.fonts, ...fonts } };
 }

@@ -226,6 +226,7 @@ const PROOFS: Record<string, Proof> = {
     },
     field: "analysis.pairs",
   },
+  V58: { test: "tests/theme.test.ts", title: "are refused when their licence forbids embedding them, or is missing or empty" },
 };
 
 const mustRules = allRules().filter((entry) => entry.level === "must");

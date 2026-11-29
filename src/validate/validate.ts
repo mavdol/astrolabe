@@ -7,7 +7,7 @@ import { benchmarkSchema, type Benchmark, type Comparison, type Results } from "
 import { checkPlan } from "./plan-checks.js";
 import { checkCharts } from "./chart-checks.js";
 import { checkPresentation } from "./presentation-checks.js";
-import { checkTheme } from "./theme-checks.js";
+import { checkTheme, type ThemeInput } from "./theme-checks.js";
 import type { Theme } from "../themes/theme.js";
 
 export interface ValidationReport {
@@ -83,15 +83,15 @@ function schemaIssues(file: unknown): { benchmark?: Benchmark; issues: Issue[] }
 /**
  * Checks a file against the schema and the rules. When the file has been
  * computed, everything is computed again from the raw files and compared.
- * A theme file the file names is read beside it and checked too.
+ * A theme file the file names is read beside it, with its fonts, and checked too.
  */
-export function validate(file: unknown, rawFiles: Record<string, RawFile>, themeFile?: unknown): ValidationReport {
+export function validate(file: unknown, rawFiles: Record<string, RawFile>, themeInput?: ThemeInput): ValidationReport {
   const { benchmark, issues } = schemaIssues(file);
 
   if (!benchmark) return { issues, state: "invalid" };
 
   const results = benchmark.results;
-  const { theme, issues: themeIssues } = checkTheme(benchmark.style, themeFile);
+  const { theme, issues: themeIssues } = checkTheme(benchmark.style, themeInput);
 
   issues.push(...checkPlan(results));
   const planIsSound = !issues.some((issue) => issue.severity === "error");

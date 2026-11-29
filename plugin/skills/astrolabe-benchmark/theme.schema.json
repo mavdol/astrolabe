@@ -132,6 +132,126 @@
       },
       "additionalProperties": false
     },
+    "fonts": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "object",
+          "properties": {
+            "family": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9 _.-]*$"
+            },
+            "fallback": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ,\"_.-]+$"
+            },
+            "files": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "400",
+                  "500",
+                  "600",
+                  "700"
+                ]
+              },
+              "additionalProperties": {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?![/~])(?![A-Za-z]:)[^\\\\]+$"
+                  },
+                  {
+                    "pattern": "\\.(woff2|woff|ttf|otf)$"
+                  }
+                ]
+              }
+            },
+            "licence": {
+              "type": "string",
+              "allOf": [
+                {
+                  "pattern": "^(?![/~])(?![A-Za-z]:)[^\\\\]+$"
+                },
+                {
+                  "pattern": "."
+                }
+              ]
+            },
+            "features": {
+              "type": "string",
+              "pattern": "^\"[a-z0-9]{4}\"(?: \\d+)?(?:, \"[a-z0-9]{4}\"(?: \\d+)?)*$"
+            }
+          },
+          "required": [
+            "family",
+            "files",
+            "licence"
+          ],
+          "additionalProperties": false
+        },
+        "mono": {
+          "type": "object",
+          "properties": {
+            "family": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9 _.-]*$"
+            },
+            "fallback": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9 ,\"_.-]+$"
+            },
+            "files": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "400",
+                  "500",
+                  "600",
+                  "700"
+                ]
+              },
+              "additionalProperties": {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?![/~])(?![A-Za-z]:)[^\\\\]+$"
+                  },
+                  {
+                    "pattern": "\\.(woff2|woff|ttf|otf)$"
+                  }
+                ]
+              }
+            },
+            "licence": {
+              "type": "string",
+              "allOf": [
+                {
+                  "pattern": "^(?![/~])(?![A-Za-z]:)[^\\\\]+$"
+                },
+                {
+                  "pattern": "."
+                }
+              ]
+            },
+            "features": {
+              "type": "string",
+              "pattern": "^\"[a-z0-9]{4}\"(?: \\d+)?(?:, \"[a-z0-9]{4}\"(?: \\d+)?)*$"
+            }
+          },
+          "required": [
+            "family",
+            "files",
+            "licence"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "text": {
       "type": "object",
       "properties": {

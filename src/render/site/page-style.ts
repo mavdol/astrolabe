@@ -5,15 +5,19 @@ import {
   seriesStylesOf,
   type Colours,
   type DisplayStyle,
+  type FontAsset,
   type Mode,
   type PageType,
   type Theme,
   type ThemeFont,
 } from "../../themes/theme.js";
 
-/** Every file the site copies into its fonts folder: the faces, then their licences. */
-export const fontFilesOf = ({ fonts }: Theme) =>
-  [...fonts.text.files, ...fonts.mono.files].map((font) => font.file).concat(fonts.text.licence, fonts.mono.licence);
+/** Every file the site copies into its fonts folder, once each: the faces, then their licences. */
+export const fontAssetsOf = ({ fonts }: Theme): FontAsset[] => [
+  ...new Map(
+    [...fonts.text.files, ...fonts.mono.files, fonts.text.licence, fonts.mono.licence].map((asset) => [asset.file, asset]),
+  ).values(),
+];
 
 const fontFacesOf = (font: ThemeFont) =>
   font.files.map(

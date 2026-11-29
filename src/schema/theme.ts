@@ -31,6 +31,35 @@ const textStyle = z
 const textStyles = <Key extends string>(keys: readonly [Key, ...Key[]]) =>
   z.strictObject(Object.fromEntries(keys.map((key) => [key, textStyle.optional()])) as Record<Key, z.ZodOptional<typeof textStyle>>);
 
+/** A file beside the theme, by its path from the theme file; it must stay inside the benchmark's folder. */
+const besideTheme = (pattern: RegExp, message: string) =>
+  z
+    .string()
+    .regex(/^(?![/~])(?![A-Za-z]:)[^\\]+$/, message)
+    .regex(pattern, message);
+const fontFile = besideTheme(
+  /\.(woff2|woff|ttf|otf)$/i,
+  "a font file is a .woff2, .woff, .ttf or .otf file, by its path from the theme file, such as fonts/brand-400.woff2",
+);
+const licenceFile = besideTheme(/./, "the licence is a file beside the fonts, by its path from the theme file, such as fonts/OFL.txt");
+
+/** A face: its family name, the faces to draw while it loads, one file a weight, and the licence that lets it be embedded. */
+const font = z.strictObject({
+  family: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9 _.-]*$/, "a family name uses letters, digits, spaces, '_', '-' or '.'"),
+  fallback: z
+    .string()
+    .regex(/^[A-Za-z0-9 ,"_.-]+$/, 'fallback faces are written as in a stylesheet, such as "Helvetica Neue", Arial, sans-serif')
+    .optional(),
+  files: z
+    .partialRecord(z.enum(["400", "500", "600", "700"]), fontFile)
+    .refine((files) => Object.keys(files).length > 0, "give at least one file, by weight: 400, 500, 600 or 700"),
+  licence: licenceFile,
+  features: z
+    .string()
+    .regex(/^"[a-z0-9]{4}"(?: \d+)?(?:, "[a-z0-9]{4}"(?: \d+)?)*$/, 'features are written as in a stylesheet, such as "ss01", "cv11"')
+    .optional(),
+});
+
 const display = z.strictObject({ smallest: pixels, largest: pixels, fluid: pixels, line_height: pixels, tracking: z.number() }).partial();
 
 const pageType = z
@@ -63,6 +92,8 @@ export const themeFileSchema = z.strictObject({
   /** Named on the page's provenance line. */
   name: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, "a theme name uses letters, digits, '_', '-' or '.', and no spaces"),
   colours: z.strictObject({ light: colours, dark: colours }).partial().optional(),
+  /** The text face and the monospace face of labels and figures; a face left out stays astrolabe's. */
+  fonts: z.strictObject({ text: font, mono: font }).partial().optional(),
   text: z
     .strictObject({
       plot: textStyles(["heading", "label", "value", "note", "tick", "caption"]),
@@ -105,3 +136,4 @@ export const themeFileSchema = z.strictObject({
 });
 
 export type ThemeFile = z.infer<typeof themeFileSchema>;
+export type ThemeFontFile = z.infer<typeof font>;

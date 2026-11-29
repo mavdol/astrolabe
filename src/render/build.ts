@@ -86,7 +86,7 @@ export function buildOutputs(
 
         if (rendered.charactersWithoutGlyph.length > 0) {
           result.warnings.push(
-            `card "${card.id}": no glyph in the bundled font for ${rendered.charactersWithoutGlyph.map((character) => `"${character}"`).join(", ")}, drawn as "?"`,
+            `card "${card.id}": no glyph in the theme's fonts for ${rendered.charactersWithoutGlyph.map((character) => `"${character}"`).join(", ")}, drawn as "?"`,
           );
         }
       }
