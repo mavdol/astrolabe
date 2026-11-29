@@ -1,6 +1,13 @@
+import { readFileSync } from "node:fs";
 import monoGlyphs from "../render/fonts/geist-mono.json" with { type: "json" };
 import textGlyphs from "../render/fonts/inter.json" with { type: "json" };
-import type { GlyphData, Theme } from "./theme.js";
+import type { FontAsset, GlyphData, Theme } from "./theme.js";
+
+/** A file of the fonts astrolabe ships, in the package's assets. */
+const bundled = (file: string): FontAsset => ({
+  file,
+  contents: () => readFileSync(new URL(`../../assets/fonts/${file}`, import.meta.url)),
+});
 
 /**
  * Ink on white and on a cool near-black, hierarchy by weight and size. Colour has three jobs only:
@@ -43,16 +50,16 @@ export const ASTROLABE: Theme = {
     text: {
       family: "Inter",
       fallback: "system-ui, sans-serif",
-      files: ([400, 500, 600, 700] as const).map((weight) => ({ weight, file: `inter-latin-${weight}-normal.woff`, format: "woff" })),
-      licence: "OFL.txt",
+      files: ([400, 500, 600, 700] as const).map((weight) => ({ weight, format: "woff", ...bundled(`inter-latin-${weight}-normal.woff`) })),
+      licence: bundled("OFL.txt"),
       features: '"cv11", "ss01", "ss03"',
       glyphs: textGlyphs as unknown as GlyphData,
     },
     mono: {
       family: "Geist Mono",
       fallback: "ui-monospace, monospace",
-      files: ([400, 500] as const).map((weight) => ({ weight, file: `geist-mono-latin-${weight}-normal.woff2`, format: "woff2" })),
-      licence: "OFL-Geist.txt",
+      files: ([400, 500] as const).map((weight) => ({ weight, format: "woff2", ...bundled(`geist-mono-latin-${weight}-normal.woff2`) })),
+      licence: bundled("OFL-Geist.txt"),
       glyphs: monoGlyphs as unknown as GlyphData,
     },
   },

@@ -31,7 +31,7 @@ The colours are your choice, from what the user wants the reader to see; ask whe
 
 | Field | Use |
 | --- | --- |
-| `theme` | `astrolabe` (the default; can be left out), or the path of a theme file inside the benchmark's folder, such as `theme/brand.json`: colours, type, corners and motion of the user's own design. `validate` checks it as it checks the file |
+| `theme` | `astrolabe` (the default; can be left out), or the path of a theme file inside the benchmark's folder, such as `theme/brand.json`: colours, fonts, type, corners and motion of the user's own design. Its fonts are files beside it, with their licence (V58). `validate` checks it as it checks the file |
 | `mode` | `dark` (default), `light`, or `auto` to follow the reader's system. README cards and images keep their own modes, set in `exports[]` |
 | `accent` | One colour for the highlighted candidate, written `#rrggbb` |
 | `series` | A colour per candidate id, kept on every chart and export. Unlisted candidates take the theme's greys in the order of `candidates[]` |
@@ -130,3 +130,4 @@ The generator aligns figures on the right with the same decimals down a column, 
 | V31 | Must | In any table of results, keep the columns that let the reader judge the number: items, runs, interval, failures; in a table of effects, each effect's interval. | A bare score with nothing to weigh it by | blocks[].show |
 | V32 | Should | When a table grows past about 20 rows or 8 columns, shade the cells (V23), sort it, or replace it with a chart; keep the full table one click away. | A wall of numbers nobody reads | blocks[].type |
 | V56 | Must | Never present a declared figure like a computed one. The generator marks every declared value "declared" wherever it appears (label, table cell, headline, export), writes "likely" and "exploratory" with the verdicts they qualify, writes "successful attempts only" next to every result that leaves failures out and a visible warning when the candidates' failure shares differ, and lists in the methodology block what was computed from raw data and what was only declared, with the number of comparisons of each kind. | A typed-in figure or an unchecked declaration read with the same trust as a computed result | values[].source, comparisons[].qualifier and .role (generated) |
+| V58 | Must | A theme's fonts come with their licence, allow embedding, and draw every character the pages and images write. validate reads each font file and refuses one that forbids embedding or lacks a character, before anything is built. | A brand font published without the right to embed it, or a figure drawn as a question mark | style.theme (fonts of the theme file, checked by validate) |

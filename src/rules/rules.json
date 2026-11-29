@@ -1236,5 +1236,13 @@
     "pitfall": "A page framed on one candidate: the others appear only as changes against it, and the alternatives the reader chooses between are never compared",
     "proved_by": "analysis.pairs, blocks[] (checked by validate)",
     "explained_in": "visualization/charts.md"
+  },
+  {
+    "id": "V58",
+    "level": "must",
+    "text": "A theme's fonts come with their licence, allow embedding, and draw every character the pages and images write. validate reads each font file and refuses one that forbids embedding or lacks a character, before anything is built.",
+    "pitfall": "A brand font published without the right to embed it, or a figure drawn as a question mark",
+    "proved_by": "style.theme (fonts of the theme file, checked by validate)",
+    "explained_in": "visualization/style.md"
   }
 ]

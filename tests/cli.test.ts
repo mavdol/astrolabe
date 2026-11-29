@@ -55,7 +55,7 @@ describe("the command line", () => {
     expect(withoutAddress.stdout).toMatch(/<a href="[^"]*dist\/benchmark\.md">/);
   });
 
-  it("build draws with the theme file the benchmark names, and writes nothing when the theme breaks a rule", () => {
+  it("build draws with the theme file the benchmark names and its fonts, and writes nothing when the theme breaks a rule", () => {
     const folder = mkdtempSync(join(tmpdir(), "astrolabe-cli-"));
     const benchmarkPath = join(folder, "benchmark.json");
     const themePath = join(folder, "theme", "brand.json");
@@ -73,12 +73,24 @@ describe("the command line", () => {
     expect(missing.stdout).toContain('the theme file "theme/brand.json" was not found');
 
     mkdirSync(join(folder, "theme"));
-    writeFileSync(themePath, JSON.stringify({ name: "brand", colours: { dark: { background: "#101418" } } }));
+    mkdirSync(join(folder, "theme", "fonts"));
+    cpSync("assets/fonts/geist-mono-latin-400-normal.woff2", join(folder, "theme", "fonts", "brand.woff2"));
+    cpSync("assets/fonts/OFL-Geist.txt", join(folder, "theme", "fonts", "OFL.txt"));
+    writeFileSync(
+      themePath,
+      JSON.stringify({
+        name: "brand",
+        colours: { dark: { background: "#101418" } },
+        fonts: { text: { family: "Brand", files: { 400: "fonts/brand.woff2" }, licence: "fonts/OFL.txt" } },
+      }),
+    );
 
     const build = runAstrolabe("build", benchmarkPath, "--format", "site");
 
     expect(build.status).toBe(0);
     expect(readFileSync(join(folder, "dist", "site", "page.css"), "utf8")).toContain("--background: #101418;");
+    expect(readFileSync(join(folder, "dist", "site", "page.css"), "utf8")).toContain('src: url("fonts/brand.woff2") format("woff2")');
+    expect(existsSync(join(folder, "dist", "site", "fonts", "brand.woff2"))).toBe(true);
     expect(readFileSync(join(folder, "dist", "site", "index.html"), "utf8")).toContain("<span>theme brand</span>");
 
     rmSync(join(folder, "dist"), { recursive: true, force: true });

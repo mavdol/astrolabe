@@ -47,7 +47,7 @@ export interface Glyph {
   path: string;
 }
 
-interface WeightGlyphs {
+export interface WeightGlyphs {
   glyphs: Record<string, Glyph>;
   tabular: Record<string, Glyph>;
   kerning: Record<string, number>;
@@ -62,10 +62,16 @@ export interface GlyphData {
   weights: Record<string, WeightGlyphs>;
 }
 
-export interface FontFile {
-  weight: FontWeight;
+/** A file the site copies into its fonts folder: its name there, and what it holds. */
+export interface FontAsset {
   file: string;
-  format: "woff" | "woff2";
+  contents(): Uint8Array;
+}
+
+export interface FontFile extends FontAsset {
+  weight: FontWeight;
+  /** As the stylesheet's format() names it. */
+  format: "woff" | "woff2" | "truetype" | "opentype";
 }
 
 export interface ThemeFont {
@@ -73,10 +79,10 @@ export interface ThemeFont {
   family: string;
   /** The faces the reader's system draws while the files load. */
   fallback: string;
-  /** One file a weight; text in a weight the face lacks is drawn in its heaviest. */
+  /** One file a weight; text in a weight the face lacks is drawn in the nearest it has, as a browser would. */
   files: FontFile[];
   /** The licence shipped beside the files. */
-  licence: string;
+  licence: FontAsset;
   /** OpenType features the text is set with, as the CSS property takes them. */
   features?: string;
   glyphs: GlyphData;

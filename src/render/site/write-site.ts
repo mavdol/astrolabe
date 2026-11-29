@@ -10,7 +10,7 @@ import { effectAndInterval, lookupOf, lowerFirstLetterOfWord, verdictLabel, type
 import { exportPlanOf, IMAGE_SIZES, renderImage } from "../exports.js";
 import { pngOf } from "../png.js";
 import { pageModeOf, pageRowsOf, renderPage, type PageHead } from "./page.js";
-import { fontFilesOf, pageStyle } from "./page-style.js";
+import { fontAssetsOf, pageStyle } from "./page-style.js";
 
 const ASSETS = new URL("../../../assets/", import.meta.url);
 const PREVIEW_IMAGE = "preview.png";
@@ -157,7 +157,7 @@ export function writeSite(
 
   const theme = inputs.theme;
 
-  for (const file of fontFilesOf(theme)) write(`fonts/${file}`, readFileSync(new URL(`fonts/${file}`, ASSETS)));
+  for (const font of fontAssetsOf(theme)) write(`fonts/${font.file}`, Buffer.from(font.contents()));
 
   write(
     "page.css",
