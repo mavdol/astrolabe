@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -53,6 +53,42 @@ describe("the command line", () => {
     expect(withAddress.stdout).toContain("linked to the page at https://owner.github.io/repository/");
     expect(withAddress.stdout).toContain('<a href="https://owner.github.io/repository/">');
     expect(withoutAddress.stdout).toMatch(/<a href="[^"]*dist\/benchmark\.md">/);
+  });
+
+  it("build draws with the theme file the benchmark names, and writes nothing when the theme breaks a rule", () => {
+    const folder = mkdtempSync(join(tmpdir(), "astrolabe-cli-"));
+    const benchmarkPath = join(folder, "benchmark.json");
+    const themePath = join(folder, "theme", "brand.json");
+
+    cpSync("examples/json-cli-parse", folder, { recursive: true });
+    rmSync(join(folder, "dist"), { recursive: true, force: true });
+
+    const file = JSON.parse(readFileSync(benchmarkPath, "utf8"));
+
+    writeFileSync(benchmarkPath, JSON.stringify({ ...file, style: { ...file.style, theme: "theme/brand.json" } }));
+
+    const missing = runAstrolabe("build", benchmarkPath, "--format", "site");
+
+    expect(missing.status).toBe(1);
+    expect(missing.stdout).toContain('the theme file "theme/brand.json" was not found');
+
+    mkdirSync(join(folder, "theme"));
+    writeFileSync(themePath, JSON.stringify({ name: "brand", colours: { dark: { background: "#101418" } } }));
+
+    const build = runAstrolabe("build", benchmarkPath, "--format", "site");
+
+    expect(build.status).toBe(0);
+    expect(readFileSync(join(folder, "dist", "site", "page.css"), "utf8")).toContain("--background: #101418;");
+    expect(readFileSync(join(folder, "dist", "site", "index.html"), "utf8")).toContain("<span>theme brand</span>");
+
+    rmSync(join(folder, "dist"), { recursive: true, force: true });
+    writeFileSync(themePath, JSON.stringify({ name: "brand", colours: { dark: { background: "#9a9ea6" } } }));
+
+    const refused = runAstrolabe("build", benchmarkPath, "--format", "site");
+
+    expect(refused.status).toBe(1);
+    expect(refused.stdout).toContain("theme/brand.json#colours.dark.secondary");
+    expect(existsSync(join(folder, "dist"))).toBe(false);
   });
 
   it("build refuses a --url that is not the full address of a web page", () => {

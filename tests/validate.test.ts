@@ -9,6 +9,7 @@ import { checkCharts } from "../src/validate/chart-checks.js";
 import { checkPresentation } from "../src/validate/presentation-checks.js";
 import { validate } from "../src/validate/validate.js";
 import { planOf, rawFileOf, scriptsBenchmarkOf, versionsBenchmarkOf, withTasksAsPrimary } from "./helpers.js";
+import { ASTROLABE } from "../src/themes/astrolabe.js";
 
 const ALL_EXAMPLES = readdirSync("examples").filter((folder) => existsSync(`examples/${folder}/benchmark.json`));
 const isComputed = (id: string) => JSON.parse(readFileSync(`examples/${id}/benchmark.json`, "utf8")).results.computed !== undefined;
@@ -318,7 +319,7 @@ describe("charts in the presentation", () => {
     ...presentation,
   });
   const locate = (issues: Issue[]) => errorsOf(issues).map((issue) => ({ rule: issue.rule, path: issue.path }));
-  const errorsAt = (file: unknown) => locate(checkCharts(benchmarkSchema.parse(file), rawFiles));
+  const errorsAt = (file: unknown) => locate(checkCharts(benchmarkSchema.parse(file), rawFiles, ASTROLABE));
 
   it("a chart that does not fit the shape of its data is refused", () => {
     const barsOfABreakdown = withPresentation({
@@ -610,8 +611,8 @@ describe("results drawn side by side", () => {
   };
 
   it("states paired results in words where every pair is compared, and leaves them to V13 where only the baseline is", () => {
-    const everyPair = checkCharts(paired(versionsBenchmarkOf(2)), {});
-    const againstTheBaseline = checkCharts(paired(versionsBenchmarkOf(2, { pairs: "baseline" })), {});
+    const everyPair = checkCharts(paired(versionsBenchmarkOf(2)), {}, ASTROLABE);
+    const againstTheBaseline = checkCharts(paired(versionsBenchmarkOf(2, { pairs: "baseline" })), {}, ASTROLABE);
 
     expect(everyPair.filter((issue) => issue.rule === "V13")).toEqual([]);
     expect(againstTheBaseline.filter((issue) => issue.rule === "V13").map((issue) => issue.message)).toContain(

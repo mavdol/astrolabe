@@ -7,12 +7,16 @@ import { benchmarkSchema, type Benchmark, type Comparison, type Results } from "
 import { checkPlan } from "./plan-checks.js";
 import { checkCharts } from "./chart-checks.js";
 import { checkPresentation } from "./presentation-checks.js";
+import { checkTheme } from "./theme-checks.js";
+import type { Theme } from "../themes/theme.js";
 
 export interface ValidationReport {
   issues: Issue[];
   /** "plan" before astrolabe compute has run, "computed" after. */
   state: "plan" | "computed" | "invalid";
   resultsHash?: string;
+  /** The theme the file names, once it has passed its checks: the build draws with it. */
+  theme?: Theme;
 }
 
 const RULE_OF_FIELD: [RegExp, string][] = [
@@ -79,16 +83,20 @@ function schemaIssues(file: unknown): { benchmark?: Benchmark; issues: Issue[] }
 /**
  * Checks a file against the schema and the rules. When the file has been
  * computed, everything is computed again from the raw files and compared.
+ * A theme file the file names is read beside it and checked too.
  */
-export function validate(file: unknown, rawFiles: Record<string, RawFile>): ValidationReport {
+export function validate(file: unknown, rawFiles: Record<string, RawFile>, themeFile?: unknown): ValidationReport {
   const { benchmark, issues } = schemaIssues(file);
 
   if (!benchmark) return { issues, state: "invalid" };
 
   const results = benchmark.results;
+  const { theme, issues: themeIssues } = checkTheme(benchmark.style, themeFile);
 
   issues.push(...checkPlan(results));
   const planIsSound = !issues.some((issue) => issue.severity === "error");
+
+  issues.push(...themeIssues);
 
   if (!results.computed) {
     const computedFieldsWithoutStamp =
@@ -103,7 +111,7 @@ export function validate(file: unknown, rawFiles: Record<string, RawFile>): Vali
       });
     }
 
-    return { issues, state: "plan" };
+    return { issues, state: "plan", theme };
   }
 
   if (planIsSound) {
@@ -112,10 +120,10 @@ export function validate(file: unknown, rawFiles: Record<string, RawFile>): Vali
 
     issues.push(...computedIssues, ...checkPresentation(benchmark));
 
-    if (computedFieldsHold) issues.push(...checkCharts(benchmark, rawFiles));
+    if (computedFieldsHold && theme) issues.push(...checkCharts(benchmark, rawFiles, theme));
   }
 
-  return { issues, state: "computed", resultsHash: resultsHash(results) };
+  return { issues, state: "computed", resultsHash: resultsHash(results), theme };
 }
 
 function checkComputedFields(results: Results, rawFiles: Record<string, RawFile>): Issue[] {

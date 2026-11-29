@@ -1410,8 +1410,18 @@
       "type": "object",
       "properties": {
         "theme": {
-          "type": "string",
-          "const": "astrolabe"
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "astrolabe"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^(?![/~])(?![A-Za-z]:)(?!(?:.*\\/)?\\.\\.(?:\\/|$))[^\\\\]+\\.json$"
+            }
+          ]
         },
         "mode": {
           "type": "string",

@@ -10,10 +10,14 @@ import { renderChart } from "../src/render/chart/render-chart.js";
 import { renderPage } from "../src/render/site/page.js";
 import { pageStyle } from "../src/render/site/page-style.js";
 import { benchmarkSchema } from "../src/schema/benchmark.js";
+import { styleSchema } from "../src/schema/presentation.js";
 import type { ChartBlock } from "../src/schema/presentation.js";
 import { ASTROLABE } from "../src/themes/astrolabe.js";
 import { themeOf } from "../src/themes/shipped.js";
-import { SMALLEST_SERIES, type Theme } from "../src/themes/theme.js";
+import { SMALLEST_SERIES } from "../src/schema/theme.js";
+import { themeFromFile } from "../src/themes/theme-file.js";
+import type { Theme } from "../src/themes/theme.js";
+import { validate } from "../src/validate/validate.js";
 
 const context = { generatorVersion: "0.2.0", buildDate: "2026-11-28" };
 const path = "examples/json-cli-parse/benchmark.json";
@@ -137,5 +141,89 @@ describe("a theme", () => {
 
   it("gives candidates at least as many colours in each mode as grouped bars may hold", () => {
     for (const colours of Object.values(ASTROLABE.colours)) expect(colours.series.length).toBeGreaterThanOrEqual(SMALLEST_SERIES);
+  });
+});
+
+describe("a theme file", () => {
+  const rawFiles = loadRaw(parsers.results, path);
+  const withThemeFile = { ...parsers, style: { ...parsers.style, theme: "theme/brand.json" } };
+  const check = (themeFile: unknown) => validate(withThemeFile, rawFiles, themeFile);
+  const errorsOf = (themeFile: unknown) =>
+    check(themeFile)
+      .issues.filter((issue) => issue.severity === "error")
+      .map((issue) => `${issue.rule} ${issue.path}`);
+
+  it("is named by a path inside the benchmark's folder, ending in .json", () => {
+    for (const theme of ["astrolabe", "brand.json", "theme/brand.json", "./theme/brand.json"])
+      expect(styleSchema.safeParse({ theme }).success, theme).toBe(true);
+
+    for (const theme of ["/home/brand.json", "../brand.json", "theme/../../brand.json", "C:/brand.json", "brand.css", "paper"])
+      expect(styleSchema.safeParse({ theme }).success, theme).toBe(false);
+  });
+
+  it("gives only what it changes: every other field is astrolabe's, and a list it gives replaces astrolabe's whole", () => {
+    const series = ["#1f4e9c", "#53565c", "#7a7d82", "#929599", "#6e7278"];
+    const theme = themeFromFile({
+      name: "brand",
+      colours: { light: { background: "#fbf7ef", rule_strong: "#d8d0c0", series } },
+      text: { page: { figure_unit: { size: 20 } } },
+      page: { chapter_head_width: 320 },
+    });
+
+    expect(theme.name).toBe("brand");
+    expect(theme.colours.light).toEqual({ ...ASTROLABE.colours.light, background: "#fbf7ef", ruleStrong: "#d8d0c0", series });
+    expect(theme.colours.dark).toEqual(ASTROLABE.colours.dark);
+    expect(theme.text.page.figureUnit).toEqual({ ...ASTROLABE.text.page.figureUnit, size: 20 });
+    expect(theme.page).toEqual({ ...ASTROLABE.page, chapterHeadWidth: 320 });
+    expect(theme.fonts).toBe(ASTROLABE.fonts);
+  });
+
+  it("passes validate when it keeps the rules, and is the theme the build draws with", () => {
+    const report = check({ name: "brand", colours: { light: { ink: "#000000" } }, text: { page: { line_height: 1.6 } } });
+
+    expect(report.issues.filter((issue) => issue.severity === "error")).toEqual([]);
+    expect(report.theme?.name).toBe("brand");
+    expect(report.theme?.colours.light.ink).toBe("#000000");
+    expect(report.theme?.text.page.lineHeight).toBe(1.6);
+    expect(validate(parsers, rawFiles).theme).toBe(ASTROLABE);
+  });
+
+  it("is refused when it is missing, misspells a field, or takes a shipped theme's name", () => {
+    expect(errorsOf(undefined)).toEqual(["schema style.theme"]);
+    expect(errorsOf({ name: "brand", colours: { light: { backgrund: "#fbf7ef" } } })).toEqual(["schema theme/brand.json#colours.light"]);
+    expect(errorsOf({ name: "astrolabe" })).toEqual(["schema theme/brand.json#name"]);
+    expect(check(undefined).theme).toBeUndefined();
+  });
+
+  it("is refused when its text or marks lose their contrast, in either mode", () => {
+    expect(errorsOf({ name: "brand", colours: { dark: { secondary: "#3a3d42" } } })).toEqual([
+      "V19 theme/brand.json#colours.dark.secondary",
+    ]);
+    expect(errorsOf({ name: "brand", colours: { light: { series: ["#16798b", "#53565c", "#7a7d82", "#e6e6e6"] } } })).toEqual([
+      "V19 theme/brand.json#colours.light.series[3]",
+    ]);
+  });
+
+  it("is refused when better and worse share a colour, or a candidate takes one of theirs", () => {
+    const { good } = ASTROLABE.colours.light;
+
+    expect(errorsOf({ name: "brand", colours: { light: { bad: good } } })).toEqual(["V22 theme/brand.json#colours.light.bad"]);
+    expect(errorsOf({ name: "brand", colours: { light: { series: [good, "#53565c", "#7a7d82", "#929599"] } } })).toEqual([
+      "V22 theme/brand.json#colours.light.series[0]",
+    ]);
+  });
+
+  it("is refused when text in a chart or the card would be read under 12 px, or the page's under 10 px", () => {
+    expect(
+      errorsOf({ name: "brand", text: { plot: { tick: { size: 10 } }, card: { chip: { size: 11 } }, page: { sizes: { micro: 9 } } } }),
+    ).toEqual([
+      "V49 theme/brand.json#text.plot.tick.size",
+      "V49 theme/brand.json#text.card.chip.size",
+      "V49 theme/brand.json#text.page.sizes.micro",
+    ]);
+  });
+
+  it("is refused when its frame leaves the charts narrower than their phone version", () => {
+    expect(errorsOf({ name: "brand", page: { width: 760 } })).toEqual(["V53 theme/brand.json#page.width"]);
   });
 });
