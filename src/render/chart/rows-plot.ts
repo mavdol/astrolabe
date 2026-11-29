@@ -239,14 +239,14 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
     const headings = plot.columnHeadings;
     const style = { ...text.styles.plot.caption, fill: colours.secondary };
     const baseline = rowsTop - headingsHeight / 2 + text.capHeight(text.styles.plot.caption.size) / 2 - 2;
-    const figures = headings.figures.toUpperCase();
+    const figures = text.asLabel(headings.figures);
     const figuresRight = notesBelow ? x + width : x + width - (noteWidth > 0 ? noteWidth + 8 : 0);
     const markerSpace = headings.marksSeries ? 2 * markStyle.markerRadius + 6 : 0;
     const marksRoom = figuresRight - text.measure(figures, text.styles.plot.caption) - COLUMN_GAP - plotLeft - markerSpace;
-    const marksHeading = text.fit(headings.marks.toUpperCase(), text.styles.plot.caption, marksRoom);
+    const marksHeading = text.fit(text.asLabel(headings.marks), text.styles.plot.caption, marksRoom);
 
     if (headings.names)
-      marks.push(text.draw(text.fit(headings.names.toUpperCase(), text.styles.plot.caption, labelWidth), x, baseline, style));
+      marks.push(text.draw(text.fit(text.asLabel(headings.names), text.styles.plot.caption, labelWidth), x, baseline, style));
 
     if (headings.marksSeries) {
       const { shape, colour } = headings.marksSeries;

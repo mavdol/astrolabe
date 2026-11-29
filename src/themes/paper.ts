@@ -3,7 +3,7 @@ import type { Theme } from "./theme.js";
 
 /**
  * A light report, as printed: warm paper and dark ink, an ink blue for the first candidate, labels as
- * written rather than in capitals, each chapter's heading above its chart, square corners, fine marks
+ * written rather than in capitals, on the page and in the charts, images and card, each chapter's heading above its chart, square corners, fine marks
  * without halos, no ruler and nothing moving. The faces and the type sizes are astrolabe's.
  */
 export const PAPER: Theme = {
@@ -42,6 +42,14 @@ export const PAPER: Theme = {
   },
   text: {
     ...ASTROLABE.text,
+    plot: { ...ASTROLABE.text.plot, caption: { ...ASTROLABE.text.plot.caption, tracking: 0 } },
+    chartImage: { ...ASTROLABE.text.chartImage, subtitle: { ...ASTROLABE.text.chartImage.subtitle, tracking: 0 } },
+    card: {
+      ...ASTROLABE.text.card,
+      eyebrow: { ...ASTROLABE.text.card.eyebrow, tracking: 0 },
+      label: { ...ASTROLABE.text.card.label, tracking: 0 },
+      chip: { ...ASTROLABE.text.card.chip, tracking: 0 },
+    },
     page: {
       ...ASTROLABE.text.page,
       labels: { capitals: false, tracking: { label: 0, column: 0, tag: 0, rail: 0 } },

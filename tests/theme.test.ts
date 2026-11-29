@@ -472,7 +472,7 @@ describe("the themes shipped with astrolabe", () => {
     }
   });
 
-  it("paper: a light page unless the file asks for another mode, warm paper, no ruler, labels as written, named in the footer", () => {
+  it("paper: a light page unless the file asks for another mode, warm paper, no ruler, labels as written on the page and the card, named in the footer", () => {
     const paper = themeOf({ theme: "paper" });
     const page = pageOf(paper);
     const css = pageStyle(paper, { theme: "paper" });
@@ -485,6 +485,14 @@ describe("the themes shipped with astrolabe", () => {
     expect(page).not.toContain('<nav class="rail"');
     expect(css).not.toContain("text-transform: uppercase");
     expect(page).toContain("<span>theme paper</span>");
+
+    const card = renderCard(parsers, cardContentOf(parsers), paper, "light", context);
+    const astrolabeCard = renderCard(parsers, cardContentOf(parsers), ASTROLABE, "light", context);
+
+    expect(card.textLines).toContain("better");
+    expect(astrolabeCard.textLines).toContain("BETTER");
+    expect(astrolabeCard.textLines.join(" ")).toContain("WALL TIME");
+    expect(card.textLines.join(" ")).not.toContain("WALL TIME");
     expect(pageOf(ASTROLABE)).not.toContain("<span>theme ");
   });
 });

@@ -6,6 +6,7 @@ import { parseRaw } from "../src/compute/compute.js";
 import { allRules, rule } from "../src/rules/registry.js";
 import { benchmarkSchema, resultsSchema } from "../src/schema/benchmark.js";
 import { validate } from "../src/validate/validate.js";
+import { themeFileSchema } from "../src/schema/theme.js";
 
 const SKILL_FOLDER = "plugin/skills/astrolabe-benchmark";
 const ENTRY_FILE = "SKILL.md";
@@ -209,6 +210,12 @@ describe("the JSON shown in the skill", () => {
         }
 
         const parsed: Record<string, unknown> = JSON.parse(snippet.startsWith("{") ? snippet : `{${snippet}}`);
+
+        if ("name" in parsed && Object.keys(parsed).every((key) => key in themeFileSchema.shape)) {
+          if (!themeFileSchema.safeParse(parsed).success) refused.push(where);
+
+          continue;
+        }
 
         if ("kind" in parsed && "statistic" in parsed) {
           if (!sectionSchemas.metrics.element.safeParse(parsed).success) refused.push(where);

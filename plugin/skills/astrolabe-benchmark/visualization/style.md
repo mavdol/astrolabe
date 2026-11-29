@@ -7,6 +7,7 @@ The examples continue example.benchmark.json: `quickmark` against the baseline `
 ## Contents
 
 - Colour
+- Themes
 - Titles and descriptions
 - Tables
 - Rules
@@ -31,7 +32,7 @@ The colours are your choice, from what the user wants the reader to see; ask whe
 
 | Field | Use |
 | --- | --- |
-| `theme` | `astrolabe` (the default; can be left out), or the path of a theme file inside the benchmark's folder, such as `theme/brand.json`: colours, fonts, type, corners, marks, spacing, motion and the page's arrangement (a chapter's heading beside or above its chart, the ruler, the question centred or not) of the user's own design; it never changes which blocks show or their order. Its fonts are files beside it, with their licence (V58). `validate` checks it as it checks the file |
+| `theme` | `astrolabe` (the default; can be left out), `paper`, or the path of a theme file inside the benchmark's folder, such as `theme/brand.json`; see Themes below |
 | `mode` | `dark` (default), `light`, or `auto` to follow the reader's system. README cards and images keep their own modes, set in `exports[]` |
 | `accent` | One colour for the highlighted candidate, written `#rrggbb` |
 | `series` | A colour per candidate id, kept on every chart and export. Unlisted candidates take the theme's greys in the order of `candidates[]` |
@@ -42,6 +43,36 @@ The colours are your choice, from what the user wants the reader to see; ask whe
 - **Four candidates fit in the theme's colours.** Beyond that, set `highlight`, ask the user for colours, or split the chart.
 - **Better and worse have their own colours, always beside their word**: green and orange on the verdicts, the headline figures and the README card. A candidate's own colour never changes with a verdict, so no candidate looks bad because of its colour.
 - **Colour is never the only cue**: labels sit on the chart and markers differ in shape; in a chart of results, the candidates keep one order on every part and the legend names them in it, so the page reads in greyscale and for colour-blind readers.
+
+## Themes
+
+A theme decides how the page, the charts, the images and the README card look; the file still decides what they show and in which order. Leave `theme` out unless the user asks for another look.
+
+- **`paper`**, shipped with astrolabe: a light report as printed, warm paper and dark ink, labels as written, each chapter's heading above its chart, fine marks, no ruler and nothing moving. Use it when the user wants a light, sober or printable report: `"theme": "paper"`. Its page is light unless `mode` says otherwise.
+- **A theme file**, for the user's own brand: write `theme/brand.json` beside `benchmark.json` and name it in `style.theme`. Give only what changes; every field left out is astrolabe's. `astrolabe schema theme` prints every field (the same as theme.schema.json in this folder).
+
+```json
+{
+  "name": "brand",
+  "mode": "light",
+  "colours": {
+    "light": { "background": "#ffffff", "ink": "#14213d", "series": ["#2f6fed", "#53565c", "#7a7d82", "#929599"] }
+  },
+  "fonts": {
+    "text": {
+      "family": "Brand Sans",
+      "files": { "400": "fonts/brand-sans-400.woff2", "600": "fonts/brand-sans-600.woff2" },
+      "licence": "fonts/OFL.txt"
+    }
+  },
+  "page": { "chapter_head": "above", "hero": "centre" }
+}
+```
+
+- **Colours**: ask for the brand's background, text colour and main colour. The main colour goes first in the theme's `series`, the colour of the first candidate; when the file names a `highlight`, that candidate takes `style.accent` instead, so put the main colour there too. Colours are given by mode: the README card is drawn light and dark, so give `dark` colours too, or set the card's `mode` in `exports[]`.
+- **Fonts**: only files the user gives, or fonts whose licence allows embedding them in a page (the SIL Open Font License does; most fonts of Google Fonts and Fontsource are under it). One file per weight, 400 at least and 600 for headings, with the licence file beside them (V58). Without `fonts`, the text stays in Inter and the figures in Geist Mono.
+- **Arrangement**: `page.chapter_head` (`beside` or `above`), `page.ruler`, `page.hero` (`start` or `centre`), `page.spacing` (0.5 to 2), and `marks` (marker radius, interval stroke, halo) change how the page is laid out and drawn, never which blocks show or their order.
+- **What no theme changes**: the blocks, the rows and their order, the data tables, the intervals, how to read each chart, the provenance line, and which chart draws what. `validate` refuses a theme a reader would struggle with, and names the field to change: text under 4.5:1 or marks under 3:1 against the background in either mode (V19), better or worse sharing a colour or given to a candidate (V22), chart text read under 12 px (V49), a chart column narrower than the phone version (V53), a font that cannot be embedded or lacks a character (V58). Fix the theme rather than the page.
 
 ## Titles and descriptions
 
