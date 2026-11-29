@@ -1,5 +1,6 @@
 import type { Benchmark } from "../../schema/benchmark.js";
 import { isAnswerBlock, TRUST_BLOCK_TYPES, type Block } from "../../schema/presentation.js";
+import { ASTROLABE } from "../../themes/astrolabe.js";
 import type { Theme } from "../../themes/theme.js";
 import { MAX_HEADLINES } from "../card.js";
 import { lookupOf, provenanceParts } from "../describe.js";
@@ -270,6 +271,7 @@ export function renderPage(inputs: Omit<PageInputs, "lookup" | "sectionLabels" |
     `results ${escapeHtml(provenance.hash)}`,
     escapeHtml(provenance.date),
     ...(commit ? [ciRun?.runUrl ? `<a href="${escapeHtml(ciRun.runUrl)}">${commit}</a>` : commit] : []),
+    ...(theme.name === ASTROLABE.name ? [] : [`theme ${escapeHtml(theme.name)}`]),
     ...downloadLinksOf(pageInputs),
   ].map((part) => `<span>${part}</span>`);
   const credit = provenance.attribution ? `<span class="credit"><a href="${ASTROLABE_REPOSITORY}">Built with Astrolabe</a></span>` : "";

@@ -1,6 +1,6 @@
 import { quantileSorted } from "../../compute/stats.js";
 import type { Comparison, Value } from "../../schema/benchmark.js";
-import { SMALLEST_SERIES } from "../../themes/theme.js";
+import { SMALLEST_SERIES } from "../../schema/theme.js";
 import {
   effectAndInterval,
   effectUnit,

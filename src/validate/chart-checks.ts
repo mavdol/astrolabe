@@ -15,7 +15,7 @@ import type { Issue } from "../rules/registry.js";
 import { standingsOn } from "../render/standing.js";
 import type { Benchmark } from "../schema/benchmark.js";
 import type { ChartBlock } from "../schema/presentation.js";
-import { themeOf } from "../themes/shipped.js";
+import type { Theme } from "../themes/theme.js";
 
 /** The width a chart has on the page when it is alone in its row. */
 const PAGE_CHART_WIDTH = 640;
@@ -42,7 +42,7 @@ function stateInWords(state: FilterState, defaults: FilterState): string {
  * that does not fit its data fails the file rather than the page. Also checks the filters themselves,
  * and that a paired comparison is never left to two separate intervals.
  */
-export function checkCharts(benchmark: Benchmark, rawFiles: Record<string, RawFile>): Issue[] {
+export function checkCharts(benchmark: Benchmark, rawFiles: Record<string, RawFile>, theme: Theme): Issue[] {
   const issues: Issue[] = [];
   const error = (rule: string, path: string, message: string) => issues.push({ severity: "error", rule, path, message });
   const lookup = lookupOf(benchmark.results);
@@ -96,7 +96,7 @@ export function checkCharts(benchmark: Benchmark, rawFiles: Record<string, RawFi
         renderChart(
           benchmark,
           block,
-          { width: PAGE_CHART_WIDTH, theme: themeOf(benchmark.style), mode: "light", filterState, standalone: false, rawFiles },
+          { width: PAGE_CHART_WIDTH, theme, mode: "light", filterState, standalone: false, rawFiles },
           CHECK_CONTEXT,
         );
       } catch (failure) {
@@ -118,7 +118,7 @@ export function checkCharts(benchmark: Benchmark, rawFiles: Record<string, RawFi
         {
           width: layoutWidth,
           height: Math.round((height * layoutWidth) / width),
-          theme: themeOf(benchmark.style),
+          theme,
           mode: "light",
           filterState: image.filterState,
           standalone: true,

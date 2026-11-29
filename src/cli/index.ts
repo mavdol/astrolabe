@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync, watch, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, watch, writeFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { compute, ComputeError } from "../compute/compute.js";
@@ -11,7 +11,8 @@ import { importInspect, readInspectLog } from "../import/inspect.js";
 import { ImportError, rawFileContent } from "../import/raw-file.js";
 import { allRules, formatIssue, rule as findRule, type Issue } from "../rules/registry.js";
 import { benchmarkSchema, type Benchmark } from "../schema/benchmark.js";
-import { jsonSchemaFileContent } from "../schema/json-schema.js";
+import { isThemeFilePath } from "../schema/presentation.js";
+import { jsonSchemaFileContent, themeJsonSchemaFileContent } from "../schema/json-schema.js";
 import { AVAILABLE_FORMATS, buildOutputs, SITE_FOLDER, type BuildResult, type OutputFormat } from "../render/build.js";
 import { buildDateFrom, continuousIntegrationFrom, lookupOf, restsOnUnblindedJudges } from "../render/describe.js";
 import { pictureHtml } from "../render/exports.js";
@@ -61,7 +62,7 @@ Usage
                               In Claude Code, the plugin holds the same skill:
                               ${CLAUDE_CODE_INSTALL}
   astrolabe explain <rule>    Print one rule: instruction, pitfall, level, field.
-  astrolabe schema            Print the JSON Schema of benchmark.json.
+  astrolabe schema [theme]    Print the JSON Schema of benchmark.json, or of a theme file.
 
 Without [file]: benchmark.json in the current folder, then the one under benchmarks/.
 Exit codes: 0 no error, 1 at least one error, 2 wrong usage.`;
@@ -92,10 +93,21 @@ function loadRawOrReport(benchmarkFile: unknown, benchmarkPath: string) {
   return parsed.success ? loadRaw(parsed.data.results, benchmarkPath) : {};
 }
 
+/** The theme file the benchmark names, read beside it; nothing for a shipped theme or a file that is not there. */
+function themeFileOf(benchmarkFile: unknown, benchmarkPath: string): unknown {
+  const theme = (benchmarkFile as { style?: { theme?: unknown } } | null)?.style?.theme;
+
+  if (typeof theme !== "string" || !isThemeFilePath(theme)) return undefined;
+
+  const path = resolve(dirname(benchmarkPath), theme);
+
+  return existsSync(path) ? readJson(path) : undefined;
+}
+
 function runValidate(fileArgument?: string): number {
   const benchmarkPath = findBenchmark(fileArgument);
   const benchmarkFile = readJson(benchmarkPath);
-  const report = validate(benchmarkFile, loadRawOrReport(benchmarkFile, benchmarkPath));
+  const report = validate(benchmarkFile, loadRawOrReport(benchmarkFile, benchmarkPath), themeFileOf(benchmarkFile, benchmarkPath));
   const errorCount = printIssues(report.issues);
 
   if (errorCount > 0) return 1;
@@ -109,7 +121,11 @@ function runValidate(fileArgument?: string): number {
 function runCompute(fileArgument?: string): number {
   const benchmarkPath = findBenchmark(fileArgument);
   const benchmarkFile = readJson(benchmarkPath) as Record<string, unknown>;
-  const planReport = validate({ ...benchmarkFile, results: withoutStamp(benchmarkFile.results) }, {});
+  const planReport = validate(
+    { ...benchmarkFile, results: withoutStamp(benchmarkFile.results) },
+    {},
+    themeFileOf(benchmarkFile, benchmarkPath),
+  );
 
   if (printIssues(planReport.issues.filter((issue) => issue.severity === "error")) > 0) return 1;
 
@@ -169,7 +185,7 @@ function validateAndBuild(
   const benchmarkPath = findBenchmark(fileArgument);
   const benchmarkFile = readJson(benchmarkPath);
   const rawFiles = loadRawOrReport(benchmarkFile, benchmarkPath);
-  const report = validate(benchmarkFile, rawFiles);
+  const report = validate(benchmarkFile, rawFiles, themeFileOf(benchmarkFile, benchmarkPath));
 
   if (printIssues(report.issues) > 0) {
     console.log("Nothing was written: fix the errors above, then build again.");
@@ -190,7 +206,12 @@ function validateAndBuild(
     buildDate: buildDateFrom(process.env),
     continuousIntegration: continuousIntegrationFrom(process.env),
   };
-  const built = buildOutputs(benchmark, formats, outputFolder, context, { rawFiles, sourcePath: benchmarkPath, url: urlOption });
+  const built = buildOutputs(benchmark, formats, outputFolder, context, {
+    rawFiles,
+    sourcePath: benchmarkPath,
+    url: urlOption,
+    theme: report.theme,
+  });
 
   return { built, outputFolder, benchmarkPath };
 }
@@ -517,7 +538,7 @@ function main(): number {
     case "explain":
       return runExplain(argument);
     case "schema":
-      return (process.stdout.write(jsonSchemaFileContent()), 0);
+      return (process.stdout.write(argument === "theme" ? themeJsonSchemaFileContent() : jsonSchemaFileContent()), 0);
     default:
       console.error(`unknown command "${command}"\n\n${HELP}`);
 

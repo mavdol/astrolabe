@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SCHEMA_VERSION } from "../src/schema/benchmark.js";
-import { JSON_SCHEMA_PATH, jsonSchemaFileContent } from "../src/schema/json-schema.js";
+import { JSON_SCHEMA_PATH, jsonSchemaFileContent, THEME_JSON_SCHEMA_PATH, themeJsonSchemaFileContent } from "../src/schema/json-schema.js";
 
 describe("JSON Schema shipped in the package", () => {
   it("matches the Zod definition: run pnpm gen:schema after changing src/schema/", () => {
     expect(readFileSync(JSON_SCHEMA_PATH, "utf8")).toBe(jsonSchemaFileContent());
+    expect(readFileSync(THEME_JSON_SCHEMA_PATH, "utf8")).toBe(themeJsonSchemaFileContent());
   });
 
   it("names the format version it describes", () => {

@@ -474,7 +474,7 @@ interface DrawnView {
 }
 
 /** Charts on the page are laid out narrower than their column and shown at its width, so their text and marks read larger. */
-const PAGE_CHART_ENLARGEMENT = 1.15;
+export const PAGE_CHART_ENLARGEMENT = 1.15;
 
 function chartViewsOf(block: ChartBlock, inputs: PageInputs, columnWidth: number, state: FilterState): DrawnView[] {
   const width = Math.round(columnWidth / PAGE_CHART_ENLARGEMENT);

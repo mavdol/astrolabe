@@ -26,8 +26,26 @@ export const TRUST_BLOCK_TYPES = ["methodology", "environment", "limitations", "
 export const EXPORT_SIZES = ["banner", "wide", "square"] as const;
 export const VERDICT_WORDS = ["better", "worse", "equivalent", "inconclusive", "likely better", "likely worse"] as const;
 
+/** A theme file's path from benchmark.json: inside the benchmark's folder, so that the folder travels whole. */
+const THEME_FILE_PATH = /^(?![/~])(?![A-Za-z]:)(?!(?:.*\/)?\.\.(?:\/|$))[^\\]+\.json$/;
+
+export const SHIPPED_THEME_NAMES = ["astrolabe"] as const;
+
+/** Whether style.theme names a theme file rather than a theme shipped with astrolabe. */
+export const isThemeFilePath = (theme: string | undefined): theme is string => theme !== undefined && THEME_FILE_PATH.test(theme);
+
 export const styleSchema = z.strictObject({
-  theme: z.literal("astrolabe").optional(),
+  theme: z
+    .union([
+      z.enum(SHIPPED_THEME_NAMES),
+      z
+        .string()
+        .regex(
+          THEME_FILE_PATH,
+          "a theme is astrolabe, or the path of a .json theme file inside the benchmark's folder, such as theme/brand.json",
+        ),
+    ])
+    .optional(),
   mode: z.enum(["auto", "light", "dark"]).optional(),
   accent: colour.optional(),
   series: z.record(id, colour).optional(),
