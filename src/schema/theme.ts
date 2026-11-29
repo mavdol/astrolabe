@@ -126,6 +126,26 @@ export const themeFileSchema = z.strictObject({
       single_column_below: pixels,
       narrow_below: pixels,
       radius: z.strictObject({ mark: z.number().nonnegative(), control: z.number().nonnegative() }).partial(),
+      chapter_head: z.enum(["beside", "above"]),
+      ruler: z.boolean(),
+      hero: z.enum(["start", "centre"]),
+      spacing: z.number().min(0.5, "spacing multiplies astrolabe's: from 0.5 to 2").max(2, "spacing multiplies astrolabe's: from 0.5 to 2"),
+    })
+    .partial()
+    .optional(),
+  marks: z
+    .strictObject({
+      marker_radius: z
+        .number()
+        .min(3, "a marker needs a radius of 3 to 8 px to be seen and told apart")
+        .max(8, "a marker needs a radius of 3 to 8 px to be seen and told apart"),
+      interval_stroke: z.number().min(1, "an interval's line is 1 to 4 px thick").max(4, "an interval's line is 1 to 4 px thick"),
+      halo: z
+        .strictObject({
+          radius: z.number().nonnegative(),
+          opacity: z.number().min(0).max(0.4, "a halo stays faint, at most 0.4 opaque, so that the marker reads first"),
+        })
+        .partial(),
     })
     .partial()
     .optional(),

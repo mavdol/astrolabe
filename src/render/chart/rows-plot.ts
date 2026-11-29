@@ -1,13 +1,11 @@
-import type { Colours, SeriesStyle } from "../../themes/theme.js";
+import type { Colours, SeriesStyle, MarkStyle } from "../../themes/theme.js";
 import type { Decimals } from "../number-format.js";
 import type { SvgTextRenderer } from "../svg-text.js";
 import {
   growsFrom,
-  INTERVAL_STROKE,
   intervalAcross,
   linkedName,
   marker,
-  MARKER_RADIUS,
   poppingMarker,
   round,
   widestOf,
@@ -195,7 +193,7 @@ function columnsOf(plot: RowsPlot, text: SvgTextRenderer, width: number) {
   };
 }
 
-function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area: PlotArea): DrawnPlot {
+function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area: PlotArea, markStyle: MarkStyle): DrawnPlot {
   const { x, width } = area;
   const legend = legendLayout(plot, text, width);
   const headingsHeight = plot.columnHeadings ? COLUMN_HEADINGS_HEIGHT : 0;
@@ -243,7 +241,7 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
     const baseline = rowsTop - headingsHeight / 2 + text.capHeight(text.styles.plot.caption.size) / 2 - 2;
     const figures = headings.figures.toUpperCase();
     const figuresRight = notesBelow ? x + width : x + width - (noteWidth > 0 ? noteWidth + 8 : 0);
-    const markerSpace = headings.marksSeries ? 2 * MARKER_RADIUS + 6 : 0;
+    const markerSpace = headings.marksSeries ? 2 * markStyle.markerRadius + 6 : 0;
     const marksRoom = figuresRight - text.measure(figures, text.styles.plot.caption) - COLUMN_GAP - plotLeft - markerSpace;
     const marksHeading = text.fit(headings.marks.toUpperCase(), text.styles.plot.caption, marksRoom);
 
@@ -254,7 +252,14 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
       const { shape, colour } = headings.marksSeries;
 
       marks.push(
-        marker(shape, plotLeft + MARKER_RADIUS, baseline - text.capHeight(text.styles.plot.caption.size) / 2, colour, colours.background),
+        marker(
+          markStyle,
+          shape,
+          plotLeft + markStyle.markerRadius,
+          baseline - text.capHeight(text.styles.plot.caption.size) / 2,
+          colour,
+          colours.background,
+        ),
       );
     }
 
@@ -382,8 +387,8 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
         }
 
         if (interval) {
-          marks.push(intervalAcross(interval[0], interval[1], centreY, colours.background, INTERVAL_STROKE + 2.5));
-          marks.push(intervalAcross(interval[0], interval[1], centreY, colours.ink, INTERVAL_STROKE));
+          marks.push(intervalAcross(interval[0], interval[1], centreY, colours.background, markStyle.intervalStroke + 2.5));
+          marks.push(intervalAcross(interval[0], interval[1], centreY, colours.ink, markStyle.intervalStroke));
         }
       } else if (plot.mark === "distribution") {
         if (row.box) {
@@ -400,8 +405,8 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
         }
 
         if (interval) {
-          marks.push(intervalAcross(interval[0], interval[1], centreY, colours.background, INTERVAL_STROKE + 2.5));
-          marks.push(intervalAcross(interval[0], interval[1], centreY, colours.ink, INTERVAL_STROKE));
+          marks.push(intervalAcross(interval[0], interval[1], centreY, colours.background, markStyle.intervalStroke + 2.5));
+          marks.push(intervalAcross(interval[0], interval[1], centreY, colours.ink, markStyle.intervalStroke));
         }
 
         const pointPositions = new Set((row.points ?? []).map((point) => Math.round(scale.position(point))));
@@ -426,10 +431,10 @@ function drawRows(plot: RowsPlot, text: SvgTextRenderer, colours: Colours, area:
         marks.push(
           growsFrom(
             zeroX ?? valueX,
-            `${stem}${interval ? intervalAcross(interval[0], interval[1], centreY, row.series.colour, INTERVAL_STROKE + 0.5) : ""}`,
+            `${stem}${interval ? intervalAcross(interval[0], interval[1], centreY, row.series.colour, markStyle.intervalStroke + 0.5) : ""}`,
           ),
         );
-        marks.push(poppingMarker(row.series.shape, valueX, centreY, row.series.colour, colours.background, row.hollow));
+        marks.push(poppingMarker(markStyle, row.series.shape, valueX, centreY, row.series.colour, colours.background, row.hollow));
       }
 
       if (row.key) marks.push("</g>");
@@ -489,6 +494,6 @@ export function rowsPlot(plot: RowsPlot): Plot {
         largest: fixedHeight + units * (ROW_HEIGHT.largest + extra),
       };
     },
-    draw: (text, colours, area) => drawRows(plot, text, colours, area),
+    draw: (text, colours, area, markStyle) => drawRows(plot, text, colours, area, markStyle),
   };
 }

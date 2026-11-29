@@ -1,5 +1,5 @@
 import type { Metric, Value } from "../../schema/benchmark.js";
-import type { Colours, SeriesStyle } from "../../themes/theme.js";
+import type { Colours, SeriesStyle, MarkStyle } from "../../themes/theme.js";
 import { finestDecimals, lowerFirstLetterOfWord, valueDecimals } from "../describe.js";
 import { formatInterval, formatLevel, formatNumber, type Decimals } from "../number-format.js";
 import type { SvgTextRenderer } from "../svg-text.js";
@@ -61,7 +61,7 @@ interface Box {
 const overlaps = (first: Box, second: Box) =>
   first.left < second.right && second.left < first.right && first.top < second.bottom && second.top < first.bottom;
 
-function drawScatter(plot: ScatterPlot, text: SvgTextRenderer, colours: Colours, area: PlotArea): DrawnPlot {
+function drawScatter(plot: ScatterPlot, text: SvgTextRenderer, colours: Colours, area: PlotArea, markStyle: MarkStyle): DrawnPlot {
   const marks: string[] = [];
   const textLines: string[] = [];
   const tickStyle = { ...text.styles.plot.tick, fill: colours.secondary };
@@ -138,7 +138,13 @@ function drawScatter(plot: ScatterPlot, text: SvgTextRenderer, colours: Colours,
     if (point.xInterval)
       marks.push(
         taggedWith(
-          intervalAcross(xScale.position(point.xInterval[0]), xScale.position(point.xInterval[1]), py, point.series.colour, 1.5),
+          intervalAcross(
+            xScale.position(point.xInterval[0]),
+            xScale.position(point.xInterval[1]),
+            py,
+            point.series.colour,
+            markStyle.intervalStroke - 0.5,
+          ),
           point.candidate,
         ),
       );
@@ -146,14 +152,20 @@ function drawScatter(plot: ScatterPlot, text: SvgTextRenderer, colours: Colours,
     if (point.yInterval)
       marks.push(
         taggedWith(
-          intervalUpwards(yScale.position(point.yInterval[0]), yScale.position(point.yInterval[1]), px, point.series.colour, 1.5),
+          intervalUpwards(
+            yScale.position(point.yInterval[0]),
+            yScale.position(point.yInterval[1]),
+            px,
+            point.series.colour,
+            markStyle.intervalStroke - 0.5,
+          ),
           point.candidate,
         ),
       );
   }
 
   for (const { point, px, py } of positioned)
-    marks.push(taggedWith(poppingMarker(point.series.shape, px, py, point.series.colour, colours.background), point.candidate));
+    marks.push(taggedWith(poppingMarker(markStyle, point.series.shape, px, py, point.series.colour, colours.background), point.candidate));
 
   const taken: Box[] = positioned.map(({ px, py }) => ({ left: px - 6, right: px + 6, top: py - 6, bottom: py + 6 }));
 
@@ -311,7 +323,7 @@ export function scatterContent(inputs: ChartInputs): ChartContent {
         usual: fixedHeight + Math.min(Math.max(width * 0.55, 220), 420),
         largest: fixedHeight + Math.max(width * 0.9, 420),
       }),
-      draw: (text, colours, area) => drawScatter(plot, text, colours, area),
+      draw: (text, colours, area, markStyle) => drawScatter(plot, text, colours, area, markStyle),
     },
     subtitle: `${yMetric.label} against ${lowerFirstLetterOfWord(xMetric.label)}, one mark per candidate`,
     howToRead,

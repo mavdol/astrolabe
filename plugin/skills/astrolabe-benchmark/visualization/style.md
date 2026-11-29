@@ -31,7 +31,7 @@ The colours are your choice, from what the user wants the reader to see; ask whe
 
 | Field | Use |
 | --- | --- |
-| `theme` | `astrolabe` (the default; can be left out), or the path of a theme file inside the benchmark's folder, such as `theme/brand.json`: colours, fonts, type, corners and motion of the user's own design. Its fonts are files beside it, with their licence (V58). `validate` checks it as it checks the file |
+| `theme` | `astrolabe` (the default; can be left out), or the path of a theme file inside the benchmark's folder, such as `theme/brand.json`: colours, fonts, type, corners, marks, spacing, motion and the page's arrangement (a chapter's heading beside or above its chart, the ruler, the question centred or not) of the user's own design; it never changes which blocks show or their order. Its fonts are files beside it, with their licence (V58). `validate` checks it as it checks the file |
 | `mode` | `dark` (default), `light`, or `auto` to follow the reader's system. README cards and images keep their own modes, set in `exports[]` |
 | `accent` | One colour for the highlighted candidate, written `#rrggbb` |
 | `series` | A colour per candidate id, kept on every chart and export. Unlisted candidates take the theme's greys in the order of `candidates[]` |

@@ -283,7 +283,7 @@ export function renderPage(inputs: Omit<PageInputs, "lookup" | "sectionLabels" |
     headHtml(benchmark, theme, head),
     "<body>",
     '<div class="layout">',
-    rulerHtml(ruler),
+    theme.page.ruler ? rulerHtml(ruler) : "",
     '<div class="sheet">',
     '<main id="top">',
     '<section class="hero">',

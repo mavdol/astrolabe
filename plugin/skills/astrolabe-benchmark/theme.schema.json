@@ -1516,6 +1516,59 @@
             }
           },
           "additionalProperties": false
+        },
+        "chapter_head": {
+          "type": "string",
+          "enum": [
+            "beside",
+            "above"
+          ]
+        },
+        "ruler": {
+          "type": "boolean"
+        },
+        "hero": {
+          "type": "string",
+          "enum": [
+            "start",
+            "centre"
+          ]
+        },
+        "spacing": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 2
+        }
+      },
+      "additionalProperties": false
+    },
+    "marks": {
+      "type": "object",
+      "properties": {
+        "marker_radius": {
+          "type": "number",
+          "minimum": 3,
+          "maximum": 8
+        },
+        "interval_stroke": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "halo": {
+          "type": "object",
+          "properties": {
+            "radius": {
+              "type": "number",
+              "minimum": 0
+            },
+            "opacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.4
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

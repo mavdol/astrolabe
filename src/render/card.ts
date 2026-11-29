@@ -13,7 +13,15 @@ import {
   type BuildContext,
   type Lookup,
 } from "./describe.js";
-import { seriesStylesOf, type Colours, type LinedTextStyle, type Mode, type TextStyle, type Theme } from "../themes/theme.js";
+import {
+  seriesStylesOf,
+  type Colours,
+  type LinedTextStyle,
+  type MarkStyle,
+  type Mode,
+  type TextStyle,
+  type Theme,
+} from "../themes/theme.js";
 import { formatNumber } from "./number-format.js";
 import {
   comparisonsOfChart,
@@ -70,8 +78,6 @@ const WARNING_ICON_SIZE = 12;
 export const TICK_MARK_WIDTH = 28;
 /** The gap between the groups of the top line, a small dot in its middle, as on the site. */
 const EYEBROW_GAP = 22;
-const HALO_RADIUS = 10;
-const HALO_OPACITY = 0.16;
 
 export const MAX_HEADLINES = 3;
 
@@ -627,6 +633,7 @@ function effectStrip(
   width: number,
   colours: Colours,
   markColour: string,
+  markStyle: MarkStyle,
 ): StripDrawing {
   const minimum = metric.minimum_meaningful;
   const measuredInterval = comparison.source === "declared" ? undefined : comparison.ci;
@@ -651,13 +658,15 @@ function effectStrip(
     const end = positionOf(interval[1]);
 
     marks.push(
-      `<path d="M${round(start)} ${middle}H${round(end)}M${round(start)} ${middle - 6}V${middle + 6}M${round(end)} ${middle - 6}V${middle + 6}" stroke="${markColour}" stroke-width="2.5" stroke-linecap="round"/>`,
+      `<path d="M${round(start)} ${middle}H${round(end)}M${round(start)} ${middle - 6}V${middle + 6}M${round(end)} ${middle - 6}V${middle + 6}" stroke="${markColour}" stroke-width="${markStyle.intervalStroke + 0.5}" stroke-linecap="round"/>`,
     );
   }
 
-  marks.push(`<circle cx="${round(effectX)}" cy="${middle}" r="${HALO_RADIUS}" fill="${markColour}" fill-opacity="${HALO_OPACITY}"/>`);
   marks.push(
-    `<circle cx="${round(effectX)}" cy="${middle}" r="5" fill="${markColour}" stroke="${colours.background}" stroke-width="1.5"/>`,
+    `<circle cx="${round(effectX)}" cy="${middle}" r="${markStyle.halo.radius}" fill="${markColour}" fill-opacity="${markStyle.halo.opacity}"/>`,
+  );
+  marks.push(
+    `<circle cx="${round(effectX)}" cy="${middle}" r="${markStyle.markerRadius}" fill="${markColour}" stroke="${colours.background}" stroke-width="1.5"/>`,
   );
 
   const edges = bandEdgeLabels(metric);
@@ -901,7 +910,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, theme: Th
         marks.push(drawn.marks);
         textLines.push(...drawn.textLines);
       } else {
-        const strip = effectStrip(metric, comparison, x, drawingTop, columnWidth, colours, chipColourOf(comparison, colours));
+        const strip = effectStrip(metric, comparison, x, drawingTop, columnWidth, colours, chipColourOf(comparison, colours), theme.marks);
         const scaleBaseline = drawingTop + STRIP_HEIGHT + 8 + text.capHeight(text.styles.card.scale.size);
         const occupied: [number, number][] = [];
         const drawnScaleLabels: { text: string; start: number }[] = [];

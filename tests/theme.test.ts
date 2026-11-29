@@ -1,4 +1,5 @@
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import type { Benchmark } from "../src/schema/benchmark.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,6 +10,7 @@ import { defaultFilterState } from "../src/render/chart/chart-data.js";
 import { renderChart } from "../src/render/chart/render-chart.js";
 import { nearestWeight } from "../src/render/svg-text.js";
 import { renderPage } from "../src/render/site/page.js";
+import { PAGE_CHART_ENLARGEMENT } from "../src/render/site/blocks.js";
 import { pageStyle } from "../src/render/site/page-style.js";
 import { benchmarkSchema } from "../src/schema/benchmark.js";
 import { styleSchema } from "../src/schema/presentation.js";
@@ -363,5 +365,100 @@ describe("a theme's fonts", () => {
         { ...brandFiles, "theme/fonts/OFL-Geist.txt": Buffer.from("Another licence") },
       ),
     ).toEqual(["schema theme/brand.json#fonts"]);
+  });
+});
+
+describe("a theme's arrangement", () => {
+  /** Every choice a theme makes about arrangement and marks, away from astrolabe's. */
+  const ARRANGED: Theme = {
+    ...ASTROLABE,
+    name: "arranged",
+    page: { ...ASTROLABE.page, chapterHead: "above", ruler: false, hero: "centre", spacing: 1.5 },
+    marks: { markerRadius: 7, intervalStroke: 3, halo: { radius: 13, opacity: 0.2 } },
+  };
+  const examples = readdirSync("examples").filter((name) => !name.startsWith("."));
+  const benchmarkOf = (example: string) => benchmarkSchema.parse(JSON.parse(readFileSync(`examples/${example}/benchmark.json`, "utf8")));
+  const renderedWith = (benchmark: Benchmark, example: string, theme: Theme) =>
+    renderPage(
+      {
+        benchmark,
+        theme,
+        context,
+        rawFiles: loadRaw(benchmark.results, `examples/${example}/benchmark.json`),
+        modes: ["dark"],
+        evidencePaths: new Map(),
+      },
+      { description: "" },
+    );
+  const blockOrderOf = (html: string) =>
+    [...html.matchAll(/<(?:section|article|div) class="block [^"]*" id="([^"]+)"/g)].map((match) => match[1]);
+
+  it("shows every block of every example, in the file's order, whatever it chooses", () => {
+    for (const example of examples) {
+      const benchmark = benchmarkOf(example);
+      const astrolabe = renderedWith(benchmark, example, ASTROLABE);
+      const arranged = renderedWith(benchmark, example, ARRANGED);
+
+      expect(blockOrderOf(arranged), example).toEqual(blockOrderOf(astrolabe));
+      expect(blockOrderOf(astrolabe).length, example).toBeGreaterThan(4);
+      expect((arranged.match(/role="img"/g) ?? []).length, example).toBe((astrolabe.match(/role="img"/g) ?? []).length);
+    }
+  });
+
+  it("puts a chapter's heading above its body and gives the charts the frame's width", () => {
+    const chartWidths = (html: string) =>
+      [...html.matchAll(/<svg[^>]*viewBox="0 0 (\d+) [^>]*role="img"/g)].map((match) => Number(match[1]));
+    const astrolabe = Math.max(...chartWidths(pageOf(ASTROLABE)));
+    const above = Math.max(...chartWidths(pageOf(ARRANGED)));
+
+    expect(pageStyle(ARRANGED, undefined)).toContain(".chapter, .trust-section { grid-template-columns: minmax(0, 1fr); }");
+    expect(pageStyle(ASTROLABE, undefined)).not.toContain(
+      ".chapter, .trust-section { grid-template-columns: minmax(0, 1fr); }\n.chapter-head",
+    );
+    expect(above - astrolabe).toBe(Math.round(ASTROLABE.page.chapterHeadWidth / PAGE_CHART_ENLARGEMENT));
+  });
+
+  it("leaves out the ruler, centres the question, and spaces the parts", () => {
+    expect(pageOf(ASTROLABE)).toContain('<nav class="rail"');
+    expect(pageOf(ARRANGED)).not.toContain('<nav class="rail"');
+    expect(pageStyle(ARRANGED, undefined)).not.toContain(".rail { display: block; }");
+    expect(pageStyle(ARRANGED, undefined)).toContain(".hero { text-align: center; }");
+    expect(pageStyle(ASTROLABE, undefined)).toContain(".hero { padding: 72px 40px 80px; }");
+    expect(pageStyle(ARRANGED, undefined)).toContain(".hero { padding: 108px 40px 120px; }");
+    expect(pageStyle(ARRANGED, undefined)).toContain(".chapter-body { min-width: 0; padding: 84px 40px 60px; }");
+  });
+
+  it("draws markers, intervals and halos at its sizes, in the charts, the headlines and the card", () => {
+    const suite = benchmarkOf("support-assistant-eval");
+    const card = renderCard(suite, cardContentOf(suite), ARRANGED, "light", context).svg;
+    const page = pageOf(ARRANGED);
+
+    expect(page).toMatch(/<circle cx="[\d.]+" cy="[\d.]+" r="13" fill="#[0-9a-f]{6}" fill-opacity="0.2"\/>/);
+    expect(page).toMatch(
+      /<circle cx="[\d.]+" cy="[\d.]+" r="7" fill="#[0-9a-f]{6}" stroke=|width="13" height="13" fill="#[0-9a-f]{6}" stroke=/,
+    );
+    expect(page).toMatch(/stroke="#[0-9a-f]{6}" stroke-width="3" fill="none"/);
+    expect(pageOf(ASTROLABE)).not.toMatch(/stroke="#[0-9a-f]{6}" stroke-width="3" fill="none"/);
+    expect(card).toMatch(/r="13" fill="#[0-9a-f]{6}" fill-opacity="0.2"/);
+    expect(card).toMatch(/r="7" fill="#[0-9a-f]{6}" stroke=/);
+    expect(renderedWith(suite, "support-assistant-eval", ARRANGED)).toMatch(
+      /<circle class="halo" [^>]*r="13"\/><circle class="dot" [^>]*r="7"\/>/,
+    );
+    expect(pageStyle(ARRANGED, undefined)).toContain(".micro .interval { stroke: currentColor; stroke-width: 3.5;");
+  });
+
+  it("is refused in a theme file when its spacing or marks leave what can be read", () => {
+    const withThemeFile = { ...parsers, style: { ...parsers.style, theme: "theme/brand.json" } };
+    const errorsOf = (content: unknown) =>
+      validate(withThemeFile, loadRaw(parsers.results, path), { content, files: {} })
+        .issues.filter((issue) => issue.severity === "error")
+        .map((issue) => `${issue.rule} ${issue.path}`);
+
+    expect(errorsOf({ name: "brand", page: { chapter_head: "above", ruler: false, hero: "centre", spacing: 1.5 } })).toEqual([]);
+    expect(errorsOf({ name: "brand", page: { spacing: 3 } })).toEqual(["schema theme/brand.json#page.spacing"]);
+    expect(errorsOf({ name: "brand", marks: { marker_radius: 2 } })).toEqual(["schema theme/brand.json#marks.marker_radius"]);
+    expect(errorsOf({ name: "brand", marks: { marker_radius: 8, halo: { radius: 8 } } })).toEqual([
+      "schema theme/brand.json#marks.halo.radius",
+    ]);
   });
 });

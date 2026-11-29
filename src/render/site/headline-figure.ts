@@ -1,4 +1,5 @@
 import type { Comparison, Metric, Value } from "../../schema/benchmark.js";
+import type { MarkStyle } from "../../themes/theme.js";
 import { valuesDrawnFromZero } from "../card.js";
 import { withUnit } from "../chart/chart-content.js";
 import { labelDecimals, type Lookup } from "../describe.js";
@@ -27,7 +28,7 @@ export function toneOf(comparison: Comparison): "good" | "bad" | "neutral" {
  * estimate. The scale always holds zero, the whole band and the whole interval, so a large effect looks large.
  * The marks scale with the column; the labels under them are text of the page, at its size.
  */
-function effectStrip(metric: Metric, comparison: Comparison): string {
+function effectStrip(metric: Metric, comparison: Comparison, markStyle: MarkStyle): string {
   const minimum = metric.minimum_meaningful;
   const measured = comparison.source !== "declared" && comparison.ci ? comparison.ci : undefined;
   const [low, high] = measured ? [Math.min(...measured), Math.max(...measured)] : [comparison.effect, comparison.effect];
@@ -48,7 +49,7 @@ function effectStrip(metric: Metric, comparison: Comparison): string {
       ? `<path class="interval" d="M${round(position(low))} ${TRACK_Y}H${round(position(high))}M${round(position(low))} ${TRACK_Y - 6}V${TRACK_Y + 6}M${round(position(high))} ${TRACK_Y - 6}V${TRACK_Y + 6}"/>`
       : "",
     "</g>",
-    `<g data-pop=""><circle class="halo" cx="${round(position(comparison.effect))}" cy="${TRACK_Y}" r="10"/><circle class="dot" cx="${round(position(comparison.effect))}" cy="${TRACK_Y}" r="5"/></g>`,
+    `<g data-pop=""><circle class="halo" cx="${round(position(comparison.effect))}" cy="${TRACK_Y}" r="${markStyle.halo.radius}"/><circle class="dot" cx="${round(position(comparison.effect))}" cy="${TRACK_Y}" r="${markStyle.markerRadius}"/></g>`,
   ];
   const farEnoughFromZero = (value: number) => Math.abs(position(value) - zero) >= LEAST_LABEL_GAP * STRIP_WIDTH;
   const labels = [
@@ -88,7 +89,7 @@ function valuesFromZero(metric: Metric, rows: { name: string; candidate: string;
  * The drawing under a headline figure: for a change in percent, the two values it compares from zero;
  * for a difference, the effect on its strip. The figure and the words above say the same in text.
  */
-export function headlineFigure(lookup: Lookup, comparison: Comparison): string {
+export function headlineFigure(lookup: Lookup, comparison: Comparison, markStyle: MarkStyle): string {
   const metric = lookup.metricById.get(comparison.metric)!;
   const fromZero = valuesDrawnFromZero(lookup, comparison);
 
@@ -103,5 +104,5 @@ export function headlineFigure(lookup: Lookup, comparison: Comparison): string {
       })),
     );
 
-  return effectStrip(metric, comparison);
+  return effectStrip(metric, comparison, markStyle);
 }

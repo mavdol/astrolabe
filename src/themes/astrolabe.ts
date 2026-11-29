@@ -118,7 +118,12 @@ export const ASTROLABE: Theme = {
     singleColumnBelow: 980,
     narrowBelow: 560,
     radius: { mark: 2, control: 6 },
+    chapterHead: "beside",
+    ruler: true,
+    hero: "start",
+    spacing: 1,
   },
+  marks: { markerRadius: 5, intervalStroke: 2, halo: { radius: 10, opacity: 0.16 } },
   motion: {
     enabled: true,
     easeOut: "cubic-bezier(0.16, 1, 0.3, 1)",

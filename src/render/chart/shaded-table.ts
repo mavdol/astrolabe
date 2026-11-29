@@ -1,5 +1,5 @@
 import type { Value } from "../../schema/benchmark.js";
-import type { Colours, Mode } from "../../themes/theme.js";
+import type { Colours, Mode, MarkStyle } from "../../themes/theme.js";
 import { finestDecimals, lowerFirstLetterOfWord, valueDecimals } from "../describe.js";
 import { formatInterval, formatNumber } from "../number-format.js";
 import type { SvgTextRenderer } from "../svg-text.js";
@@ -56,7 +56,7 @@ const RAMP_SWATCH = { width: 16, height: 10 };
 export const cellFill = (colours: Colours, share: number, largestShade: number) =>
   mixOf(colours.background, colours.ink, share * largestShade);
 
-function drawTable(table: ShadedTable, text: SvgTextRenderer, colours: Colours, area: PlotArea): DrawnPlot {
+function drawTable(table: ShadedTable, text: SvgTextRenderer, colours: Colours, area: PlotArea, markStyle: MarkStyle): DrawnPlot {
   const marks: string[] = [];
   const textLines: string[] = [];
   const { x, width } = area;
@@ -251,7 +251,7 @@ export function shadedTableContent(inputs: ChartInputs): ChartContent {
         usual: fixedHeight + groups.length * heights.usual,
         largest: fixedHeight + groups.length * heights.largest,
       }),
-      draw: (text, colours, area) => drawTable(table, text, colours, area),
+      draw: (text, colours, area, markStyle) => drawTable(table, text, colours, area, markStyle),
     },
     subtitle: `${metric.label}, ${statisticWord(metric)} in ${metric.unit} by ${level} · ${directionWords(metric)}`,
     howToRead,

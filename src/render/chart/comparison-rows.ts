@@ -1,5 +1,5 @@
 import type { Comparison, Value } from "../../schema/benchmark.js";
-import type { Colours } from "../../themes/theme.js";
+import type { Colours, MarkStyle } from "../../themes/theme.js";
 import {
   effectAndInterval,
   effectAsFactor,
@@ -23,7 +23,7 @@ import {
   type ChartInputs,
 } from "./chart-content.js";
 import { ChartError } from "./chart-data.js";
-import { INTERVAL_STROKE, intervalAcross, round, taggedWith, widestOf, type DrawnPlot, type Plot, type PlotArea } from "./plot.js";
+import { intervalAcross, round, taggedWith, widestOf, type DrawnPlot, type Plot, type PlotArea } from "./plot.js";
 
 /** Beyond this many rows a table reads better. */
 const LARGEST_ROW_COUNT = 10;
@@ -52,7 +52,13 @@ interface ComparisonRow {
   detailText: string;
 }
 
-function drawComparisonRows(rows: ComparisonRow[], text: SvgTextRenderer, colours: Colours, area: PlotArea): DrawnPlot {
+function drawComparisonRows(
+  rows: ComparisonRow[],
+  text: SvgTextRenderer,
+  colours: Colours,
+  area: PlotArea,
+  markStyle: MarkStyle,
+): DrawnPlot {
   const { x, width } = area;
   const lineHeight = (area.height - rows.length * HEADER_HEIGHT - (rows.length - 1) * GAP_BETWEEN_ROWS) / (2 * rows.length);
   const sides = rows.flatMap((row) => row.sides);
@@ -138,8 +144,8 @@ function drawComparisonRows(rows: ComparisonRow[], text: SvgTextRenderer, colour
       if (side.interval) {
         const [from, to] = side.interval.map(position);
 
-        marks.push(intervalAcross(from, to, centreY, colours.background, INTERVAL_STROKE + 2.5));
-        marks.push(intervalAcross(from, to, centreY, colours.ink, INTERVAL_STROKE));
+        marks.push(intervalAcross(from, to, centreY, colours.background, markStyle.intervalStroke + 2.5));
+        marks.push(intervalAcross(from, to, centreY, colours.ink, markStyle.intervalStroke));
       }
 
       marks.push(
@@ -297,7 +303,7 @@ export function comparisonRowsContent(inputs: ChartInputs): ChartContent {
         usual: rows.length * (HEADER_HEIGHT + 2 * LINE_HEIGHT.usual) + (rows.length - 1) * GAP_BETWEEN_ROWS,
         largest: rows.length * (HEADER_HEIGHT + 2 * LINE_HEIGHT.largest) + (rows.length - 1) * GAP_BETWEEN_ROWS,
       }),
-      draw: (text, palette, area) => drawComparisonRows(rows, text, palette, area),
+      draw: (text, palette, area, markStyle) => drawComparisonRows(rows, text, palette, area, markStyle),
     },
     subtitle: `${measuresInWords(comparisons.map((comparison) => lookup.metricById.get(comparison.metric)!.label))}, each on its own scale${
       onlyCandidate ? "" : against ? `, each candidate against ${against}` : ", pair by pair"

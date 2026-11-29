@@ -153,7 +153,7 @@ function headlineHtml(block: HeadlineBlock, inputs: PageInputs, number: string):
     figureHtml(effectNumber, unit, tone),
     `<span class="chip ${tone}${isFirmVerdict(comparison) ? " firm" : ""}">${escapeHtml(verdictLabel(comparison))}</span>`,
     "</div>",
-    headlineFigure(lookup, comparison),
+    headlineFigure(lookup, comparison, inputs.theme.marks),
     shownTitle ? anchoredTitle(block, shownTitle) : "",
     `<ul class="details">\n${[...(pairInDetails ? [`<li>${escapeHtml(pair)}</li>`] : []), ...details].join("\n")}\n</ul>`,
   ].join("\n");
