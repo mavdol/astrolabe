@@ -29,7 +29,7 @@ export const VERDICT_WORDS = ["better", "worse", "equivalent", "inconclusive", "
 /** A theme file's path from benchmark.json: inside the benchmark's folder, so that the folder travels whole. */
 const THEME_FILE_PATH = /^(?![/~])(?![A-Za-z]:)(?!(?:.*\/)?\.\.(?:\/|$))[^\\]+\.json$/;
 
-export const SHIPPED_THEME_NAMES = ["astrolabe"] as const;
+export const SHIPPED_THEME_NAMES = ["astrolabe", "paper"] as const;
 
 /** Whether style.theme names a theme file rather than a theme shipped with astrolabe. */
 export const isThemeFilePath = (theme: string | undefined): theme is string => theme !== undefined && THEME_FILE_PATH.test(theme);
@@ -42,7 +42,7 @@ export const styleSchema = z.strictObject({
         .string()
         .regex(
           THEME_FILE_PATH,
-          "a theme is astrolabe, or the path of a .json theme file inside the benchmark's folder, such as theme/brand.json",
+          "a theme is astrolabe or paper, or the path of a .json theme file inside the benchmark's folder, such as theme/brand.json",
         ),
     ])
     .optional(),

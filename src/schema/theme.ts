@@ -91,6 +91,8 @@ export const themeFileSchema = z.strictObject({
   $schema: z.string().optional(),
   /** Named on the page's provenance line. */
   name: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, "a theme name uses letters, digits, '_', '-' or '.', and no spaces"),
+  /** The page's mode when the benchmark sets none. */
+  mode: z.enum(["light", "dark", "auto"]).optional(),
   colours: z.strictObject({ light: colours, dark: colours }).partial().optional(),
   /** The text face and the monospace face of labels and figures; a face left out stays astrolabe's. */
   fonts: z.strictObject({ text: font, mono: font }).partial().optional(),

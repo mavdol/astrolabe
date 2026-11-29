@@ -1,8 +1,9 @@
 import { isThemeFilePath, type Style } from "../schema/presentation.js";
 import { ASTROLABE } from "./astrolabe.js";
+import { PAPER } from "./paper.js";
 import type { Theme } from "./theme.js";
 
-const SHIPPED_THEMES: Record<string, Theme> = { astrolabe: ASTROLABE };
+export const SHIPPED_THEMES: Record<string, Theme> = { astrolabe: ASTROLABE, paper: PAPER };
 
 /**
  * The shipped theme the file names in style.theme, astrolabe when it names none. A theme file is read

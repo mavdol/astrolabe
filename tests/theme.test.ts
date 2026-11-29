@@ -17,11 +17,11 @@ import { styleSchema } from "../src/schema/presentation.js";
 import type { ChartBlock } from "../src/schema/presentation.js";
 import { ASTROLABE } from "../src/themes/astrolabe.js";
 import { glyphDataOf, readFont } from "../src/themes/glyph-data.js";
-import { themeOf } from "../src/themes/shipped.js";
+import { SHIPPED_THEMES, themeOf } from "../src/themes/shipped.js";
 import { SMALLEST_SERIES } from "../src/schema/theme.js";
 import { themeFromFile } from "../src/themes/theme-file.js";
 import type { Theme } from "../src/themes/theme.js";
-import { charactersMissingFrom } from "../src/validate/theme-checks.js";
+import { charactersMissingFrom, ruleIssuesOf } from "../src/validate/theme-checks.js";
 import { validate } from "../src/validate/validate.js";
 import { sfntOf, withEmbeddingPermissions } from "./fonts.js";
 
@@ -146,7 +146,8 @@ describe("a theme", () => {
   });
 
   it("gives candidates at least as many colours in each mode as grouped bars may hold", () => {
-    for (const colours of Object.values(ASTROLABE.colours)) expect(colours.series.length).toBeGreaterThanOrEqual(SMALLEST_SERIES);
+    for (const theme of Object.values(SHIPPED_THEMES))
+      for (const colours of Object.values(theme.colours)) expect(colours.series.length, theme.name).toBeGreaterThanOrEqual(SMALLEST_SERIES);
   });
 });
 
@@ -160,10 +161,10 @@ describe("a theme file", () => {
       .map((issue) => `${issue.rule} ${issue.path}`);
 
   it("is named by a path inside the benchmark's folder, ending in .json", () => {
-    for (const theme of ["astrolabe", "brand.json", "theme/brand.json", "./theme/brand.json"])
+    for (const theme of ["astrolabe", "paper", "brand.json", "theme/brand.json", "./theme/brand.json"])
       expect(styleSchema.safeParse({ theme }).success, theme).toBe(true);
 
-    for (const theme of ["/home/brand.json", "../brand.json", "theme/../../brand.json", "C:/brand.json", "brand.css", "paper"])
+    for (const theme of ["/home/brand.json", "../brand.json", "theme/../../brand.json", "C:/brand.json", "brand.css", "newsprint"])
       expect(styleSchema.safeParse({ theme }).success, theme).toBe(false);
   });
 
@@ -460,5 +461,30 @@ describe("a theme's arrangement", () => {
     expect(errorsOf({ name: "brand", marks: { marker_radius: 8, halo: { radius: 8 } } })).toEqual([
       "schema theme/brand.json#marks.halo.radius",
     ]);
+  });
+});
+
+describe("the themes shipped with astrolabe", () => {
+  it("keep every rule a theme file is checked against", () => {
+    for (const [name, theme] of Object.entries(SHIPPED_THEMES)) {
+      expect(theme.name).toBe(name);
+      expect(ruleIssuesOf(theme, name)).toEqual([]);
+    }
+  });
+
+  it("paper: a light page unless the file asks for another mode, warm paper, no ruler, labels as written, named in the footer", () => {
+    const paper = themeOf({ theme: "paper" });
+    const page = pageOf(paper);
+    const css = pageStyle(paper, { theme: "paper" });
+
+    expect(css).toContain(`:root { color-scheme: light; --background: ${paper.colours.light.background};`);
+    expect(pageStyle(paper, { theme: "paper", mode: "dark" })).toContain(
+      `:root { color-scheme: dark; --background: ${paper.colours.dark.background};`,
+    );
+    expect(page).toContain('<meta name="color-scheme" content="light">');
+    expect(page).not.toContain('<nav class="rail"');
+    expect(css).not.toContain("text-transform: uppercase");
+    expect(page).toContain("<span>theme paper</span>");
+    expect(pageOf(ASTROLABE)).not.toContain("<span>theme ");
   });
 });

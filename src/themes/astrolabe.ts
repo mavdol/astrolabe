@@ -16,6 +16,7 @@ const bundled = (file: string): FontAsset => ({
  */
 export const ASTROLABE: Theme = {
   name: "astrolabe",
+  mode: "dark",
   colours: {
     light: {
       background: "#ffffff",
