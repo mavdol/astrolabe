@@ -727,7 +727,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, theme: Th
       { text: results.benchmark.id, fill: colours.ink },
       { text: ` v${results.benchmark.version}`, fill: colours.quiet },
     ],
-    [{ text: compared.toUpperCase(), fill: colours.secondary }],
+    [{ text: text.asLabel(compared), fill: colours.secondary }],
   ];
   const eyebrowStart = PADDING + TICK_MARK_WIDTH;
   const groupWidth = (group: EyebrowGroup) => group.reduce((width, piece) => width + text.measure(piece.text, text.styles.card.eyebrow), 0);
@@ -788,7 +788,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, theme: Th
     const columnCount = Math.max(1, content.headlines.length);
     const cellWidth = WIDTH / columnCount;
     const verdictOf = (comparison: Comparison) =>
-      `${verdictLabel(comparison)}${comparison.source === "declared" ? " (declared)" : ""}`.toUpperCase();
+      text.asLabel(`${verdictLabel(comparison)}${comparison.source === "declared" ? " (declared)" : ""}`);
     const widestChip = Math.max(...content.headlines.map(({ comparison }) => chipWidthOf(text, verdictOf(comparison))));
     // Many cells give up some of their inner space before a verdict would run past its hairline.
     const cellPadding = Math.max(SMALLEST_CELL_PADDING, Math.min(CELL_PADDING, Math.floor((cellWidth - widestChip) / 2)));
@@ -802,7 +802,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, theme: Th
         measuredOf(lookup, comparison),
         ...[cellPairOf(lookup, content, comparison) ?? []].flat(),
         ...(sharedDirection ? [] : [directionWords(metric)]),
-      ].map((part) => part.toUpperCase());
+      ].map((part) => text.asLabel(part));
       const { effectNumber, unit } = effectAndInterval(metric, comparison);
       const verdict = verdictOf(comparison);
       const fromZero = valuesDrawnFromZero(lookup, comparison);
@@ -1037,7 +1037,7 @@ export function renderCard(benchmark: Benchmark, content: CardContent, theme: Th
         chart,
         metric,
         labelLines: text.wrapParts(
-          [metric.label, ...(sharedDirection || chart.count === "best" ? [] : [directionWords(metric)])].map((part) => part.toUpperCase()),
+          [metric.label, ...(sharedDirection || chart.count === "best" ? [] : [directionWords(metric)])].map((part) => text.asLabel(part)),
           text.styles.card.label,
           columnWidth,
         ),

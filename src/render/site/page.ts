@@ -104,13 +104,13 @@ export interface PageHead {
  */
 const HEAD_SCRIPT = `if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("motion");`;
 
-/** The page's mode, as the file sets it: dark unless it asks for light, or for the reader's own setting with auto. */
-export const pageModeOf = (benchmark: Benchmark) => benchmark.style?.mode ?? "dark";
+/** The page's mode, as the file sets it: the theme's (dark in astrolabe) unless it asks for light, dark, or for the reader's own setting with auto. */
+export const pageModeOf = (benchmark: Benchmark, theme: Theme) => benchmark.style?.mode ?? theme.mode;
 
 function headHtml(benchmark: Benchmark, theme: Theme, head: PageHead): string {
   const title = benchmark.results.benchmark.goal;
   const absolute = (path: string) => new URL(path, head.url!.endsWith("/") ? head.url : `${head.url}/`).toString();
-  const mode = pageModeOf(benchmark);
+  const mode = pageModeOf(benchmark, theme);
   const preview =
     head.url && head.previewImage
       ? [

@@ -60,12 +60,10 @@ const TEXT_PAIRS: [keyof Colours, keyof Colours][] = [
   ["inkOnFill", "bad"],
 ];
 
-function ruleIssuesOf(theme: Theme, file: string): Issue[] {
+/** What a theme breaks of the rules every page keeps; the themes shipped with astrolabe keep them all. */
+export function ruleIssuesOf(theme: Theme, file: string): Issue[] {
   const issues: Issue[] = [];
   const error = (rule: string, path: string, message: string) => issues.push({ severity: "error", rule, path: `${file}#${path}`, message });
-
-  if ((SHIPPED_THEME_NAMES as readonly string[]).includes(theme.name))
-    error("schema", "name", `"${theme.name}" is the name of a theme shipped with astrolabe: give the file a name of its own`);
 
   for (const mode of ["light", "dark"] as Mode[]) {
     const colours = theme.colours[mode];
@@ -299,7 +297,22 @@ export function checkTheme(style: Style | undefined, input: ThemeInput | undefin
 
   const fontIssues: Issue[] = [];
   const theme = themeFromFile(parsed.data, fontsOf(parsed.data.fonts, file, input.files, fontIssues));
-  const issues = [...fontIssues, ...sameNameIssues(theme, file), ...ruleIssuesOf(theme, file)];
+  const takesShippedName = (SHIPPED_THEME_NAMES as readonly string[]).includes(theme.name);
+  const issues: Issue[] = [
+    ...(takesShippedName
+      ? [
+          {
+            severity: "error" as const,
+            rule: "schema",
+            path: `${file}#name`,
+            message: `"${theme.name}" is the name of a theme shipped with astrolabe: give the file a name of its own`,
+          },
+        ]
+      : []),
+    ...fontIssues,
+    ...sameNameIssues(theme, file),
+    ...ruleIssuesOf(theme, file),
+  ];
 
   return { theme: issues.length === 0 ? theme : undefined, issues };
 }

@@ -52,6 +52,11 @@ export class SvgTextRenderer {
     this.capHeightRatio = theme.fonts.text.glyphs.cap_height / theme.fonts.text.glyphs.units_per_em;
   }
 
+  /** A label, an axis title or a verdict tag as the theme sets them: in capitals, or as written. */
+  asLabel(label: string): string {
+    return this.styles.page.labels.capitals ? label.toUpperCase() : label;
+  }
+
   /** The height of a capital letter of the text face at this size, to centre a line on a mark. */
   capHeight(size: number): number {
     return size * this.capHeightRatio;

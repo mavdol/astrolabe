@@ -44,7 +44,7 @@ const coloursOf = (colours: Colours) =>
  * The file sets the mode: dark by default, light, or auto to follow the reader's system.
  */
 export function pageStyle(theme: Theme, style: Style | undefined, candidateIds: string[] = []): string {
-  const mode = style?.mode ?? "dark";
+  const mode = style?.mode ?? theme.mode;
   const colours = theme.colours;
   /** Each candidate's colour, the same as on its charts, for the marks the page draws itself: table bars, keys. */
   const seriesOf = (colourMode: Mode) =>

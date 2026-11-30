@@ -188,7 +188,7 @@ export function writeSite(
     site.warnings.push("no --url given: the site works anywhere, but a link to it shared on a social network shows no preview image");
   }
 
-  const mode = pageModeOf(benchmark);
+  const mode = pageModeOf(benchmark, theme);
   const modes = mode === "auto" ? (["light", "dark"] as const) : [mode];
 
   write("index.html", renderPage({ benchmark, theme, context, rawFiles, modes: [...modes], evidencePaths }, head));

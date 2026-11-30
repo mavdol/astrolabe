@@ -260,7 +260,7 @@ export function renderChart(benchmark: Benchmark, block: ChartBlock, options: Ch
   const headingStyle = options.height === undefined ? text.styles.chartImage.title : text.styles.chartImage.tightTitle;
   const labelLines = decorated
     ? text.wrapParts(
-        content.subtitle.split(" · ").map((part) => part.toUpperCase()),
+        content.subtitle.split(" · ").map((part) => text.asLabel(part)),
         text.styles.chartImage.subtitle,
         innerWidth - TICK_MARK_WIDTH,
       )

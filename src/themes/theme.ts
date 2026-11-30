@@ -138,6 +138,8 @@ export interface MarkStyle {
  */
 export interface Theme {
   name: string;
+  /** The page's mode when the file sets none in style.mode: dark, light, or auto to follow the reader's system. */
+  mode: Mode | "auto";
   colours: Record<Mode, Colours>;
   fonts: { text: ThemeFont; mono: ThemeFont };
   text: {

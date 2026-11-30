@@ -77,8 +77,8 @@ function drawScatter(plot: ScatterPlot, text: SvgTextRenderer, colours: Colours,
   const yScale = linearScale(plot.yExtent, [plotBottom, plotTop], yTargetTicks);
 
   const captionStyle = { ...text.styles.plot.caption, fill: colours.secondary };
-  const yTitle = text.fit(plot.yTitle.toUpperCase(), text.styles.plot.caption, area.width);
-  const xTitle = text.fit(plot.xTitle.toUpperCase(), text.styles.plot.caption, area.width);
+  const yTitle = text.fit(text.asLabel(plot.yTitle), text.styles.plot.caption, area.width);
+  const xTitle = text.fit(text.asLabel(plot.xTitle), text.styles.plot.caption, area.width);
 
   marks.push(text.draw(yTitle, area.x, area.y + capHeight(12) + 4, captionStyle));
   textLines.push(yTitle);
